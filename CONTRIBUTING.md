@@ -4,12 +4,13 @@ Thanks for your interest in Refract. Bug reports, questions and pull requests ar
 
 ## Setup
 
-```bash
+```powershell
 git clone https://github.com/Rinneway/refract.git
 cd refract
 uv sync --all-extras
 uv run pytest            # no network or API key needed: tests use a scripted model
-uv run ruff check src tests && uv run ruff format src tests
+uv run ruff check src tests
+uv run ruff format --check src tests
 ```
 
 ## Ground rules
@@ -22,5 +23,7 @@ uv run ruff check src tests && uv run ruff format src tests
 - **Measure quality changes.** For changes that affect what the reader sees, run `refract eval` on a set of pairs before and after and include the report in the pull request.
 
 ## Pull requests
+
+Start each task in a new branch named `<section>/<task>`, for example `ml/train-models`.
 
 Small, focused pull requests with a short description of the motivation. CI runs ruff, the tests on Python 3.10–3.13 and the scripted demo.

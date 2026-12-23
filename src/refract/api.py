@@ -14,7 +14,8 @@
 | GET | /insights/{id}, /insights/{id}/trace, /insights/{id}/markdown | the result |
 | POST | /insights/{id}/chat | follow-up question |
 
-Set `REFRACT_API_TOKEN` to require `Authorization: Bearer <token>` on every request except /health.
+Set `REFRACT_API_TOKEN` to require `Authorization: Bearer <token>` on application routes.
+`/health` and the FastAPI documentation routes stay public.
 """
 
 from __future__ import annotations
