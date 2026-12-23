@@ -1,15 +1,15 @@
 # Integrations
 
-| Interface | Install | Start |
-| --- | --- | --- |
-| Python API | `pip install refract-agent` | `from refract import Refract` |
-| CLI | same | `refract --help` |
-| REST API + SSE | `pip install "refract-agent[api]"` | `refract serve --port 8000` |
-| MCP server | `pip install "refract-agent[mcp]"` | `refract mcp` |
-| PDF research | `pip install "refract-agent[pdf]"` | put PDFs into `knowledge/docs/` |
-| Docker | — | `docker build -t refract . && docker run -p 8000:8000 --env-file .env refract` |
+Install from a clone with `uv sync --all-extras`, or install from Git with `pip install "refract-agent[api,mcp,pdf] @ git+https://github.com/Rinneway/refract"`. With uv, prefix the `refract` CLI commands below with `uv run`.
 
-Until the package is published, install from the repository: `pip install "refract-agent[api,mcp,pdf] @ git+https://github.com/Rinneway/refract"`, or `uv sync --all-extras` in a clone.
+| Interface | Extra | Start |
+| --- | --- | --- |
+| Python API | — | `from refract import Refract` |
+| CLI | — | `refract --help` |
+| REST API + SSE | `api` | `refract serve --port 15342` |
+| MCP server | `mcp` | `refract mcp` |
+| PDF research | `pdf` | put PDFs into `knowledge/docs/` |
+| Docker | — | `docker build -t refract . && docker run --rm -p 15342:8000 refract` (demo) |
 
 ## Python
 
@@ -75,7 +75,7 @@ refract check | models | schemas                                      endpoint c
 
 ## REST API
 
-Open `/docs` for the OpenAPI UI.
+The examples use `http://localhost:15342`. Open `/docs` for the OpenAPI UI.
 
 | Method | Path | Body / result |
 | --- | --- | --- |
@@ -91,10 +91,10 @@ Open `/docs` for the OpenAPI UI.
 | GET | `/insights/{id}` · `/trace` · `/markdown` | `Insight` · `Trace` · Markdown |
 | POST | `/insights/{id}/chat` | `{question, history?}` → `ChatResponse` |
 
-```bash
-JOB=$(curl -s localhost:8000/insights -H 'content-type: application/json' \
-  -d '{"profile_id":"demo_coffee_ip","event_id":"ev_usn_vat_ru","role":"entrepreneur"}' | jq -r .job_id)
-curl -N localhost:8000/jobs/$JOB/stream
+```powershell
+$body = @{ profile_id = 'demo_coffee_ip'; event_id = 'ev_sme_loans_ru'; role = 'entrepreneur' } | ConvertTo-Json
+$job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -ContentType 'application/json' -Body $body
+curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
 
 ```javascript
@@ -103,7 +103,7 @@ es.addEventListener("started", (e) => show(JSON.parse(e.data).label));
 es.addEventListener("closed", (e) => { es.close(); load(JSON.parse(e.data).insight_id); });
 ```
 
-With `REFRACT_API_TOKEN` set, every endpoint except `/health` needs `Authorization: Bearer <token>` (EventSource cannot send headers — put the API behind a proxy that adds it, or keep the stream endpoint on a private network). Insights live in memory — the newest 500 runs and 1000 jobs; older ones and everything after a restart answer 404 (save runs with the Python API if you need them later).
+With `REFRACT_API_TOKEN` set, application routes require `Authorization: Bearer <token>`. `/health` and the FastAPI documentation routes remain public. For browser streaming with authentication, use a streaming `fetch` request that sends the header, or route `EventSource` through an authenticated proxy. Insights live in memory — the newest 500 runs and 1000 jobs; older ones and everything after a restart answer 404 (save runs with the Python API if you need them later).
 
 ## MCP
 

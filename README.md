@@ -114,7 +114,7 @@ Free: [Ollama](https://ollama.com) locally (Ollama Cloud now bills in credits be
 
 With pip: `pip install "refract-agent[api,mcp,pdf] @ git+https://github.com/Rinneway/refract"`.
 
-With Docker: `docker build -t refract . && docker run --rm -p 8000:8000 refract` starts the API in demo mode; `docker compose up` adds local models in Ollama. See [docs/deployment.md](docs/deployment.md).
+With Docker, `docker build -t refract . && docker run --rm -p 15342:8000 refract` starts the demo API at `http://localhost:15342`. `docker compose up` uses the same host port with local models in Ollama. See [docs/deployment.md](docs/deployment.md).
 
 ## Interfaces
 
@@ -133,12 +133,12 @@ for claim in run.insight.why_it_matters:
 answer = rf.chat(run.insight.insight_id, "Should we hedge?").response
 ```
 
-**REST API** — `uv run refract serve`, OpenAPI docs at `/docs`:
+**REST API** — use Docker or run `uv run refract serve --port 15342`. Open the API docs at `http://localhost:15342/docs`.
 
-```bash
-curl -s localhost:8000/insights -H 'content-type: application/json' \
-  -d '{"profile_id": "demo_grain_farm", "event_id": "ev_wheat_en", "language": "en"}'
-# → {"job_id": "…"}; live steps: curl -N localhost:8000/jobs/<job_id>/stream
+```powershell
+$body = @{ profile_id = 'demo_grain_farm'; event_id = 'ev_wheat_en'; language = 'en' } | ConvertTo-Json
+$job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -ContentType 'application/json' -Body $body
+curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
 
 **MCP** — `uv run refract mcp` exposes `list_profiles`, `news_feed`, `analyze_news`, `ask_followup`, `get_trace`, `search_research` to Claude Desktop, Cursor and other MCP clients.

@@ -114,7 +114,7 @@ uv run refract chat --run runs/<insight_id>.json --q "Что это значит
 
 Через pip: `pip install "refract-agent[api,mcp,pdf] @ git+https://github.com/Rinneway/refract"`.
 
-Через Docker: `docker build -t refract . && docker run --rm -p 8000:8000 refract` запускает API в демо-режиме; `docker compose up` добавляет локальные модели в Ollama. Подробнее: [docs/deployment.md](docs/deployment.md).
+Команда `docker build -t refract . && docker run --rm -p 15342:8000 refract` запускает демо-API на `http://localhost:15342`. `docker compose up` публикует тот же порт и подключает локальные модели Ollama. Подробнее в [инструкции по развёртыванию](docs/deployment.md).
 
 ## Интерфейсы
 
@@ -133,12 +133,12 @@ for claim in run.insight.why_it_matters:
 answer = rf.chat(run.insight.insight_id, "Стоит ли переходить на другой режим?").response
 ```
 
-**REST API** — `uv run refract serve`, документация OpenAPI на `/docs`:
+**REST API** — запустите через Docker или командой `uv run refract serve --port 15342`. Документация API доступна по адресу `http://localhost:15342/docs`.
 
-```bash
-curl -s localhost:8000/insights -H 'content-type: application/json' \
-  -d '{"profile_id": "demo_coffee_ip", "event_id": "ev_usn_vat_ru", "role": "entrepreneur"}'
-# → {"job_id": "…"}; шаги в реальном времени: curl -N localhost:8000/jobs/<job_id>/stream
+```powershell
+$body = @{ profile_id = 'demo_coffee_ip'; event_id = 'ev_sme_loans_ru'; role = 'entrepreneur' } | ConvertTo-Json
+$job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -ContentType 'application/json' -Body $body
+curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
 
 **MCP** — `uv run refract mcp` даёт Claude Desktop, Cursor и другим MCP-клиентам инструменты `list_profiles`, `news_feed`, `analyze_news`, `ask_followup`, `get_trace`, `search_research`.

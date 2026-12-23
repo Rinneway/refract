@@ -1,6 +1,6 @@
 # Refract with local models in Ollama. `docker compose up` — the first start pulls the models (≈ 9 GB).
 #
-#   docker compose up -d                       # API on http://localhost:8000 (OpenAPI UI: /docs)
+#   docker compose up -d                       # API on http://localhost:15342 (OpenAPI UI: /docs)
 #   docker compose run --rm refract refract shell
 #   docker compose run --rm refract refract check
 #
@@ -36,7 +36,7 @@ services:
     image: refract:latest
     command: ["refract", "serve", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8000:8000"
+      - "15342:8000"
     environment:
       REFRACT_CONFIG: /config/refract.toml
       LLM_BASE_URL: http://ollama:11434/v1
