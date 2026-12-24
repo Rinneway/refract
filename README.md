@@ -168,6 +168,10 @@ In `refract.toml` you can also route each step to its own model, set prices for 
 
 ## Evaluation and research use
 
+Run `refract eval check --demo --out runs/release-demo` without a key or network connection. It replays five Russian and three English examples and saves `check.json`. This checks the current code against fixed recordings. [Checking a saved experiment](docs/evaluation.md#release-checks) also supports independent human scores.
+
+To compare models and prompts, configure a model and run the experiment separately.
+
 ```bash
 refract eval pairs  --data examples/demo --out runs/exp1/pairs.jsonl --languages ru,en
 refract eval run    --out runs/exp1 --systems full,no_plan,no_verifier,no_rules,no_cap,no_policy,single_call,retelling
@@ -203,7 +207,7 @@ src/refract/
   api.py  mcp_server.py  cli.py  shell.py  facade.py  render.py  demo.py
 examples/demo/  synthetic profiles, news, research, evaluation pairs and recorded model answers (ru + en)
 docs/           architecture, agent, data model, configuration, CLI, integrations, deployment, evaluation, paper outline, JSON Schemas
-tests/          194 tests on a scripted model and a fake OpenAI-compatible server — no network needed
+tests/          offline tests with a scripted model and a local OpenAI-compatible test server
 ```
 
 ## Data and confidentiality

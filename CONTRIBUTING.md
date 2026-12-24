@@ -27,3 +27,11 @@ uv run ruff format --check src tests
 Start each task in a new branch named `<section>/<task>`, for example `ml/train-models`.
 
 Small, focused pull requests with a short description of the motivation. CI runs ruff, the tests on Python 3.10–3.13 and the scripted demo.
+
+Split a branch into focused commits. Keep each behaviour change with its regression tests. Put the version update and release notes in the last commit of a release branch.
+
+## Preparing a release
+
+1. Pick the next version after checking existing tags and merged changes. Keep `pyproject.toml`, `uv.lock`, `src/refract/__init__.py` and `CITATION.cff` in sync. Include user-visible changes since the last tag in `CHANGELOG.md`.
+2. Run the setup checks above and `uv run refract eval check --demo --out runs/release-demo`. For model or prompt changes, include the [experiment and human review](docs/evaluation.md#release-checks) in the pull request.
+3. Wait for CI, including the installed wheel and Docker checks. After merging, draft the GitHub release for the exact merged commit on `main`. Check the notes and artifacts before publishing.
