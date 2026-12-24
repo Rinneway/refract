@@ -5,6 +5,7 @@
 [![CI](https://github.com/Rinneway/refract/actions/workflows/ci.yml/badge.svg)](https://github.com/Rinneway/refract/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Listed on Best MCP](https://bestmcp.it/badge/github/Rinneway/refract.svg)](https://bestmcp.it/rag-systems/refract-rinneway/?utm_source=github&utm_medium=readme_badge&utm_campaign=badge)
 
 [Русская версия](README.ru.md)
 
