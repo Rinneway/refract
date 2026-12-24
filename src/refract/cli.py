@@ -326,15 +326,55 @@ def _eval_relevance(args) -> int:
     return _fail("`eval relevance` needs `export` or `import`")
 
 
+def _eval_check(args) -> int:
+    from .eval.check import check, render_check
+
+    try:
+        unrelated = (
+            args.action,
+            args.systems,
+            args.data,
+            args.judges,
+            args.sample,
+            args.lang,
+            args.name,
+            args.file,
+            args.languages,
+            args.workers,
+            args.seed,
+        )
+        if any(value is not None for value in unrelated) or args.force:
+            raise ValueError(
+                "eval check takes --out, --demo, --pairs, --reference, --require-human and --json"
+            )
+        result = check(
+            Path(args.out),
+            demo=args.demo,
+            pairs_path=Path(args.pairs) if args.pairs else None,
+            system=args.reference,
+            human=args.require_human,
+        )
+    except (OSError, ValueError) as e:
+        return _fail(str(e))
+    _out(json.dumps(result, ensure_ascii=False) if args.json else render_check(result))
+    return 0 if result["passed"] else 1
+
+
 def cmd_eval(args) -> int:
     import random
 
     from .eval import Experiment, load_pairs, make_pairs, save_pairs, write_report
     from .eval.labels import export_labels, import_labels, is_human
 
+    if args.step == "check":
+        return _eval_check(args)
+    if args.demo or args.json or args.require_human is not None:
+        return _fail("--demo, --json and --require-human are only available for eval check")
+    args.seed = args.seed if args.seed is not None else 0
+    args.workers = args.workers if args.workers is not None else 4
     if args.step == "pairs":
         rf = _rf(args)
-        pairs = make_pairs(rf, languages=args.languages.split(","))
+        pairs = make_pairs(rf, languages=(args.languages or "ru").split(","))
         total = len(pairs)
         if args.sample is not None and args.sample < total:
             pairs = sorted(random.Random(args.seed).sample(pairs, args.sample), key=lambda p: p.id)
@@ -611,26 +651,29 @@ def build_parser() -> argparse.ArgumentParser:
     nf.add_argument("--limit", type=int, default=30)
     nf.set_defaults(fn=cmd_news)
 
-    sp = sub.add_parser("eval", help="experiments: pairs → run → judge → (label) → report")
-    sp.add_argument("step", choices=["pairs", "run", "judge", "label", "relevance", "report"])
+    sp = sub.add_parser("eval", help="experiments: pairs → run → judge → (label) → report, or offline check")
+    sp.add_argument("step", choices=["pairs", "run", "judge", "label", "relevance", "report", "check"])
     sp.add_argument("action", nargs="?", choices=["export", "import"], help="for `label` and `relevance`")
     data_arg(sp, demo=False)
+    sp.add_argument("--demo", action="store_true", help="check: replay packaged RU/EN recordings offline")
+    sp.add_argument("--json", action="store_true", help="check: print one JSON result for CI")
+    sp.add_argument("--require-human", metavar="NAME", help="check: require a human score for every answer")
     sp.add_argument("--out", required=True, help="experiment folder (for `pairs`: the pairs file)")
     sp.add_argument("--pairs", help="pairs file (default <out>/pairs.jsonl)")
-    sp.add_argument("--languages", default="ru", help="for `pairs`: ru,en")
+    sp.add_argument("--languages", help="for `pairs`: ru,en (default ru)")
     sp.add_argument(
         "--systems",
         help="comma-separated; `run` default: full,single_call,retelling; `judge` default: every system that was run",
     )
     sp.add_argument("--judges", help="model aliases or ids, comma-separated; the first is primary")
-    sp.add_argument("--reference", default="full")
-    sp.add_argument("--workers", type=int, default=4)
+    sp.add_argument("--reference", default="full", help="system for report or check (default full)")
+    sp.add_argument("--workers", type=int, help="parallel workers for run and judge (default 4)")
     sp.add_argument("--force", action="store_true")
     sp.add_argument(
         "--lang", choices=["ru", "en"], help="default language; for `label export` also of the instructions"
     )
     sp.add_argument("--sample", type=int, help="for `pairs` and `label export`: a random sample of this size")
-    sp.add_argument("--seed", type=int, default=0, help="seed of the sample")
+    sp.add_argument("--seed", type=int, help="seed of the sample (default 0)")
     sp.add_argument("--name", help="for `label`: the judge name of the labels (default human)")
     sp.add_argument(
         "--file",
