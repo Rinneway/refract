@@ -15,6 +15,7 @@ judge named `human` (or any name), so the report compares every LLM judge with t
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import random
 from collections.abc import Iterable
@@ -66,6 +67,18 @@ random. When done: `refract eval label import --out <experiment>`.
 
 def _folder(out: Path, name: str) -> Path:
     return out / "labels" / _safe(name)
+
+
+def answer_id(run: dict) -> str:
+    """Bind the annotator's score to the answer and context shown at export, even after a forced run."""
+    data = json.dumps([run["context"], run["content"]], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def matches_answer(run: dict | None, expected: str | None) -> bool:
+    if not run or not run.get("content") or "context" not in run:
+        return False
+    return answer_id(run) == expected
 
 
 def export_labels(
@@ -121,7 +134,7 @@ def export_labels(
             f"# {item}\n\n{page['content'].rsplit(chr(10) * 2, 1)[0]}\n\n---\n\n{rubric['content']}\n",  # no JSON task
             encoding="utf-8",
         )
-        key[item] = {"system": system, "pair": pair.id}
+        key[item] = {"system": system, "pair": pair.id, "answer_id": answer_id(data)}
     _write(folder / "key.json", {"seed": seed, "sample": sample, "items": key})
     with (folder / "sheet.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter="," if lang == "en" else ";")  # Excel in a Russian locale splits on “;”
@@ -135,9 +148,12 @@ def export_labels(
 
 def _int(value: str, low: int, high: int, column: str) -> int:
     try:
-        x = int(float(value.strip().replace(",", ".")))
+        number = float(value.strip().replace(",", "."))
     except ValueError:
         raise ValueError(f"{column}: “{value}” is not a number") from None
+    if not number.is_integer():
+        raise ValueError(f"{column}: “{value}” must be a whole number") from None
+    x = int(number)
     if not low <= x <= high:
         raise ValueError(f"{column}: {x} is outside {low}–{high}")
     return x
@@ -188,9 +204,17 @@ def import_labels(
             problems.append(f"{item}: {e}")
             continue
         target = key[item]
+        # Older sheets remain usable for reports, but cannot prove which answer was graded.
+        binding = {}
+        if expected := target.get("answer_id"):
+            run = _read(out / "runs" / target["system"] / f"{target['pair']}.json")
+            if not matches_answer(run, expected):
+                problems.append(f"{item}: answer or context changed since export, export a new sheet")
+                continue
+            binding["answer_id"] = expected
         _write(
             out / "judge" / _safe(name) / target["system"] / f"{target['pair']}.json",
-            {"score": score, "error": None, "cost": 0.0, "judge": name, "judge_version": VERSION},
+            {"score": score, "error": None, "cost": 0.0, "judge": name, "judge_version": VERSION, **binding},
         )
         saved += 1
     return saved, empty, problems

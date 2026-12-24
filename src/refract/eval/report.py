@@ -12,12 +12,13 @@ accuracy and κ of the impact level against them.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 from .harness import Pair, _read, _safe
 from .judge import CRITERIA
-from .labels import is_human
+from .labels import is_human, matches_answer
 from .relevance import relevance_stats
 from .stats import bootstrap_ci, mean, paired_bootstrap_diff, percentile, sign_test, spearman, weighted_kappa
 
@@ -29,6 +30,10 @@ def _judge_scores(out: Path, judge: str, system: str, pairs: list[Pair]) -> dict
     for p in pairs:
         d = _read(out / "judge" / _safe(judge) / system / f"{p.id}.json")
         if d and d.get("score"):
+            if "answer_id" in d:
+                run = _read(out / "runs" / system / f"{p.id}.json")
+                if not matches_answer(run, d["answer_id"]):
+                    continue
             res[p.id] = d["score"]
     return res
 
@@ -60,6 +65,12 @@ def distinct_judges(out: str | Path, names: list[str], model_id=lambda x: x) -> 
     return keep, notes
 
 
+def _rate(rows: list[dict], key: str) -> float | None:
+    """Missing measurements contribute neither a pass nor a failure."""
+    measured = [float(row[key]) for row in rows if isinstance(row.get(key), bool)]
+    return mean(measured) if measured else None
+
+
 def summarize(
     out: str | Path, pairs: list[Pair], judges: list[str], reference: str = "full"
 ) -> dict[str, Any]:
@@ -81,18 +92,14 @@ def summarize(
             "latency_p50_s": percentile([v.get("latency_ms", 0) / 1000 for v in ok.values()], 0.5),
             "latency_p90_s": percentile([v.get("latency_ms", 0) / 1000 for v in ok.values()], 0.9),
             "llm_calls_mean": mean([v.get("llm_calls", 0) for v in ok.values()]),
-            "over_cap_rate": mean([float(o.get("over_cap", False)) for o in objective])
-            if objective
-            else None,
+            "over_cap_rate": _rate(objective, "over_cap"),
             "rule_error_rate": mean([float(bool(o["rule_errors"])) for o in structured])
             if structured
             else None,
             "invented_numbers_mean": mean([o.get("invented_numbers", 0) for o in structured])
             if structured
             else None,
-            "language_ok_rate": mean([float(o.get("language_ok", True)) for o in objective])
-            if objective
-            else None,
+            "language_ok_rate": _rate(objective, "language_ok"),
             "judges": {},
             "by_language": {},
             **_process(ok.values(), objective),
@@ -106,9 +113,9 @@ def summarize(
             row: dict[str, Any] = {
                 "n": len(subset),
                 "answered": len(got),
-                "language_ok_rate": mean([float(o.get("language_ok", True)) for o in obj]) if obj else None,
+                "language_ok_rate": _rate(obj, "language_ok"),
                 "rule_error_rate": mean([float(bool(o["rule_errors"])) for o in st]) if st else None,
-                "over_cap_rate": mean([float(o.get("over_cap", False)) for o in obj]) if obj else None,
+                "over_cap_rate": _rate(obj, "over_cap"),
             }
             if primary:
                 sc = _judge_scores(out, primary, system, subset)
@@ -465,6 +472,15 @@ def render(S: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _json_metrics(value: Any) -> Any:
+    """Undefined statistics (e.g. a one-pair confidence interval) are null in JSON."""
+    if isinstance(value, dict):
+        return {key: _json_metrics(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_metrics(item) for item in value]
+    return None if isinstance(value, float) and not math.isfinite(value) else value
+
+
 def write_report(
     out: str | Path,
     pairs: list[Pair],
@@ -477,7 +493,7 @@ def write_report(
     S["notes"] = list(notes or [])
     S["manifest"] = _read(out / "manifest.json") or {}
     (out / "summary.json").write_text(
-        json.dumps(S, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+        json.dumps(_json_metrics(S), ensure_ascii=False, indent=1, allow_nan=False), encoding="utf-8"
     )
     (out / "report.md").write_text(render(S), encoding="utf-8")
     return S

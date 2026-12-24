@@ -102,7 +102,8 @@ def relevance_stats(rows: list[tuple[bool, int]]) -> dict[str, Any] | None:
     fn = sum(g and s < 2 for g, s in rows)
     precision = tp / (tp + fp) if tp + fp else None
     recall = tp / (tp + fn) if tp + fn else None
-    f1 = 2 * precision * recall / (precision + recall) if precision and recall else None
+    denominator = 2 * tp + fp + fn
+    f1 = 2 * tp / denominator if denominator else None
     by_strength = {
         level: {"n": len(xs), "relevant_share": mean([float(g) for g in xs])}
         for level in range(4)

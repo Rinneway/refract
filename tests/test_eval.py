@@ -5,9 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from refract.agent.impact import ImpactPolicy
 from refract.demo import OK, RATE_PLAN, _rate_draft
 from refract.eval import Experiment, Pair, write_report
 from refract.eval.harness import ExperimentMismatch
+from refract.eval.relevance import relevance_stats
 from refract.eval.stats import bootstrap_ci, sign_test, spearman, weighted_kappa
 from refract.facade import Refract
 from refract.llm import ScriptedLLM
@@ -52,6 +54,44 @@ def test_stats() -> None:
     assert lo <= 3 <= hi and math.isnan(bootstrap_ci([1])[0])
 
 
+def test_f1_distinguishes_all_misses_from_no_positives() -> None:
+    assert relevance_stats([(True, 0), (False, 3)])["f1"] == 0
+    assert relevance_stats([(True, 0)])["f1"] == 0
+    assert relevance_stats([(False, 0)])["f1"] is None
+
+
+def test_missing_metrics_are_not_successes(tmp_path) -> None:
+    pair = Pair("profile", "event")
+    runs = tmp_path / "runs" / "full"
+    runs.mkdir(parents=True)
+    (runs / f"{pair.id}.json").write_text('{"content":{"headline":"test"}}', encoding="utf-8")
+    result = write_report(tmp_path, [pair], [])["systems"]["full"]
+    for row in (result, result["by_language"]["ru"]):
+        assert row["language_ok_rate"] is None and row["over_cap_rate"] is None
+
+
+def test_objective_counts_headline_numbers(store, settings, tmp_path) -> None:
+    draft = {**_rate_draft(False), "headline": "Ставка составит 98765%"}
+    llm = ScriptedLLM({"eval_single_call": [draft]}, settings)
+    rf = Refract(store, llm=llm, settings=settings)
+    pair = Pair("demo_building_materials", "ev_rate_hold_ru")
+    Experiment(rf, tmp_path, [pair]).run(["single_call"])
+    path = tmp_path / "runs" / "single_call" / f"{pair.id}.json"
+    metrics = json.loads(path.read_text(encoding="utf-8"))["objective"]
+    assert metrics["invented_numbers"] == 1
+
+
+def test_objective_uses_configured_cap(store, settings, tmp_path) -> None:
+    draft = {**_rate_draft(False), "overall_impact": "high"}
+    llm = ScriptedLLM({"eval_single_call": [draft]}, settings)
+    rf = Refract(store, llm=llm, settings=settings, impact_policy=ImpactPolicy(high_importance=0.9))
+    pair = Pair("demo_building_materials", "ev_rate_hold_ru")
+    Experiment(rf, tmp_path, [pair]).run(["single_call"])
+    path = tmp_path / "runs" / "single_call" / f"{pair.id}.json"
+    metrics = json.loads(path.read_text(encoding="utf-8"))["objective"]
+    assert metrics["cap"] == "medium" and metrics["over_cap"] is True
+
+
 def test_experiment_end_to_end(store, settings, tmp_path) -> None:
     def judge(messages, schema):
         return score(2 if "Демо-банк ожидает" in messages[-1]["content"] else 1)
@@ -91,6 +131,8 @@ def test_experiment_end_to_end(store, settings, tmp_path) -> None:
         langs["ru"]["language_ok_rate"] == 1.0 and langs["en"]["language_ok_rate"] == 0.0
     )  # scripted drafts are Russian
     assert full["language_parity"]["n"] == 1
+    saved = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+    assert saved["systems"]["full"]["language_parity"]["ci95"] == [None, None]
     report = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert (
         "`full`" in report

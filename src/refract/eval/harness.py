@@ -30,14 +30,14 @@ from ..agent import checks as rule_checks
 from ..agent.chat import context_from_state
 from ..agent.context import InsightContext
 from ..agent.feed import tag_event
-from ..agent.impact import DEFAULT_IMPACT, ORDER, event_links, impact_cap
+from ..agent.impact import DEFAULT_IMPACT, ORDER, event_links
 from ..doctor import error_hint
 from ..facade import Refract
 from ..llm import LLMError
 from ..prompts import classify as classify_prompt
 from ..prompts import insight as insight_prompt
 from ..schemas import ImpactLevel, InsightContent, NewsEvent
-from ..textutil import invented_numbers, read_json, read_text, script_share
+from ..textutil import DataError, invented_numbers, read_json, read_text, script_share
 from . import judge as jp
 
 BASELINES = ("single_call", "retelling")
@@ -66,7 +66,14 @@ class Pair:
 
 
 def load_pairs(path: str | Path) -> list[Pair]:
-    return [Pair(**json.loads(line)) for line in read_text(path).splitlines() if line.strip()]
+    pairs = []
+    for line_no, line in enumerate(read_text(path).splitlines(), 1):
+        if line.strip():
+            try:
+                pairs.append(Pair(**json.loads(line)))
+            except (TypeError, ValueError) as e:
+                raise DataError(f"{path}: invalid pair on line {line_no}: {e}") from None
+    return pairs
 
 
 def save_pairs(pairs: Iterable[Pair], path: str | Path) -> None:
@@ -195,14 +202,16 @@ class Experiment:
             lang=pair.language,
             institution=rf.settings.institution,
             policy=rf.policy,
+            impact_policy=rf.impact_policy or DEFAULT_IMPACT,
             offer_products=rf.settings.offer_products,
         )
 
-    def _objective(self, content: dict | None, ctx: InsightContext, structured: bool) -> dict[str, Any]:
+    @staticmethod
+    def objective(content: dict | None, ctx: InsightContext, structured: bool) -> dict[str, Any]:
         """Code-computed metrics of what the reader would see."""
         if not content:
             return {}
-        cap = impact_cap(ctx.profile, ctx.event, lang=ctx.lang)
+        cap = ctx.cap()
         level = str(content.get("overall_impact", "")).lower()
         over = level in {lvl.value for lvl in ImpactLevel} and ORDER[ImpactLevel(level)] > ORDER[cap.level]
         out: dict[str, Any] = {"impact": level, "cap": cap.level.value, "over_cap": over}
@@ -217,10 +226,11 @@ class Experiment:
                 return {**out, "rule_errors": None, "invented_numbers": None}
             errors = rule_checks.errors(rule_checks.rule_check(ic, ctx))
             out["rule_errors"] = [e.model_dump(mode="json") for e in errors]
-            out["invented_numbers"] = sum(
-                len(invented_numbers([c.text], ctx.render())) for c in ic.all_claims()
-            )
-            out["claims"] = len(ic.all_claims())
+            context = ctx.render()
+            claims = ic.all_claims()
+            texts = [ic.headline, *(c.text for c in claims)]
+            out["invented_numbers"] = sum(len(invented_numbers([text], context)) for text in texts)
+            out["claims"] = len(claims)
         return out
 
     # ------------------------------------------------------------------ run
@@ -288,7 +298,7 @@ class Experiment:
             "iterations": run.trace.totals.iterations,
             "trace": run.trace.model_dump(mode="json"),
             "state": run.state.model_dump(mode="json"),
-            "objective": self._objective(content, full_ctx, structured=True),
+            "objective": self.objective(content, full_ctx, structured=True),
         }
 
     def _run_baseline(self, system: str, pair: Pair, event: NewsEvent) -> dict[str, Any]:
@@ -327,7 +337,7 @@ class Experiment:
             "cost": res.cost,
             "latency_ms": res.latency_ms,
             "llm_calls": len(res.calls),
-            "objective": self._objective(content, ctx, structured=structured),
+            "objective": self.objective(content, ctx, structured=structured),
         }
 
     # ------------------------------------------------------------------ judge
