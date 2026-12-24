@@ -185,9 +185,11 @@ refract eval judge     --out DIR [--judges a,b] [--systems …] [--workers N] [-
 refract eval label     export|import --out DIR [--name human] [--sample N --seed S] [--lang ru|en] [--file F]
 refract eval relevance export|import --out DIR [--lang ru|en] [--file F] [--force]
 refract eval report    --out DIR [--reference full] [--judges …]
+refract eval check     --out DIR --demo [--json]
+refract eval check     --out DIR [--pairs FILE] [--reference full] [--require-human NAME] [--json]
 ```
 
-What each step does, the systems, the metrics and the statistics: [evaluation.md](evaluation.md).
+`eval check` works offline. Demo mode writes `DIR/check.json`. The experiment form reads existing files without changing them. See [release checks](evaluation.md#release-checks) for the pass criteria and [evaluation](evaluation.md) for all other steps.
 
 ## Environment variables
 
@@ -213,7 +215,7 @@ Environment variables override `refract.toml`. A `.env` file in the current fold
 | Code | Meaning |
 | --- | --- |
 | 0 | done |
-| 1 | the agent gave no insight (`analyze`); a pair failed (`demo --record`); a check failed (`check`); a command of a `shell --script` failed; a labels sheet had bad rows |
+| 1 | No insight, failed pair, failed `check` or `eval check`, failed script command, or invalid rows in a labels sheet |
 | 2 | a usage error: an unknown subject, event or file, a broken config or data file, something demo mode cannot do; the message on stderr says which |
 
 - The result goes to stdout: Markdown, or JSON with `--json`.

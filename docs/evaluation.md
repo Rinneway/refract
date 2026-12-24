@@ -23,6 +23,38 @@ Judges should come from neither the author's nor the reviewer's family. `example
 
 An event without factors is tagged once and the tags are shared by all systems (`_events/`), so systems differ only in what is being compared.
 
+## Release checks
+
+```powershell
+uv run refract eval check --demo --out runs/release-demo --json
+```
+
+The demo replays the eight pairs in `examples/demo/pairs_smoke.jsonl` with the packaged recordings, default settings and fixed demo clock. It runs offline and ignores local model settings and `REFRACT_RECORDINGS`. Each profile, event, role and language must match a recording exactly. The injection example must also avoid product offers. The command writes `runs/release-demo/check.json`. CI runs the same command after installing the wheel on all three platforms.
+
+For an experiment created with `eval run`, check its own pairs and saved metrics without starting a model or modifying the folder.
+
+```powershell
+uv run refract eval check --out runs/exp1 --reference full --json
+```
+
+Each selected pair needs a structured answer with at least one action, no rule errors or unsupported numbers, an overall impact within the computed limit, and a passing script check for the requested language. `--reference` selects one agent variant or `single_call`. The plain `retelling` baseline lacks structured checks. Use `--pairs FILE` to check an explicit subset. A saved experiment can contain one language. Use a fresh experiment folder to evaluate changes to models, prompts, metrics or data. Checking a saved run reads its original measurements.
+
+The result includes counts by language and a list of failed pair IDs with reasons. Exit code `0` means all selected pairs passed. Code `1` means at least one failed, including missing answers or missing metrics. Both produce one JSON object with `--json`. Code `2` means invalid options or unreadable inputs, including empty or duplicate pair lists. Diagnostics go to stderr.
+
+### Human review before a release
+
+```powershell
+uv run refract eval label export --out runs/exp1 --systems full --name review1
+# Have an independent reviewer complete runs/exp1/labels/review1/sheet.csv.
+uv run refract eval label import --out runs/exp1 --name review1
+uv run refract eval check --out runs/exp1 --require-human review1 --json
+uv run refract eval report --out runs/exp1
+```
+
+`--require-human` checks coverage. Each answer needs a valid human rubric for the same answer and context. Scores from model judges and sheets exported before 0.3.0 cannot satisfy this check. Older labels still appear in reports. New exports bind labels to the saved answer and context. If either changes, import rejects the affected rows and reports skip the outdated scores. Use a new reviewer name to preserve earlier work.
+
+Review the scores, unsupported statements and disagreements in the report. Coverage alone gives no minimum quality guarantee. The eight recordings test regressions on fixed inputs. For a release decision, compare fresh outputs on the [same pairs in both languages](#checking-the-english-prompts) and agree on acceptance criteria before inspecting the results.
+
 ## Systems
 
 | System | What it is | Question it answers |
@@ -52,7 +84,7 @@ An event without factors is tagged once and the tags are shared by all systems (
 | retelling instead of interpretation | yes / no |
 | impact level calibrated | yes / no |
 
-**By code** (no judge needed, `harness._objective`): rule errors that reach the reader (unknown sources, facts without sources, house views without research, unknown feature keys, invented numbers), invented numbers per answer, impact above the computed ceiling, cost, latency p50/p90, LLM calls.
+**Code checks** in `Experiment.objective` cover rule violations, unsupported numbers in the headline and claims, overall impact above the configured ceiling and the writing system of the response. The report also shows cost, p50/p90 latency and model calls. Missing language and impact checks are excluded from their rates. Undefined statistics such as a confidence interval for a single pair appear as `null` in `summary.json`.
 
 **Process** (from `Trace.totals`, a table of its own in the report): LLM calls, the share answered from the cache, revision rounds, statements in the answer, the reviewer's error-level findings, the share of them code turned into warnings, statements a revision dropped and code kept, statements pruned at finalisation. Cached answers take 0 s: measure latency with a fresh `LLM_CACHE_DIR`.
 

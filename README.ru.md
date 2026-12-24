@@ -175,6 +175,10 @@ curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 
 ## Оценка качества и исследования
 
+Команда `refract eval check --demo --out runs/release-demo` проверяет пять русских и три английских примера без ключа и сети. Она запускает текущий код на записанных ответах и сохраняет `check.json`. Для [проверки сохранённого эксперимента](docs/evaluation.md#release-checks) можно дополнительно потребовать независимую ручную оценку каждого ответа.
+
+Чтобы сравнить модели и промпты, настройте модель и проведите отдельный эксперимент.
+
 ```bash
 refract eval pairs  --data examples/demo --out runs/exp1/pairs.jsonl --languages ru,en
 refract eval run    --out runs/exp1 --systems full,no_plan,no_verifier,no_rules,no_cap,no_policy,single_call,retelling
@@ -210,7 +214,7 @@ src/refract/
   api.py  mcp_server.py  cli.py  shell.py  facade.py  render.py  demo.py
 examples/demo/  синтетические субъекты, новости, аналитика, пары для оценки и записанные ответы моделей (ru + en)
 docs/           архитектура, агент, модель данных, настройка, CLI, интеграции, развёртывание, оценка, план статьи, JSON Schema
-tests/          194 теста на модели по сценарию и поддельном OpenAI-совместимом сервере — сеть не нужна
+tests/          автономные тесты с моделью по сценарию и локальным OpenAI-совместимым тестовым сервером
 ```
 
 ## Данные и конфиденциальность

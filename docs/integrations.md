@@ -66,7 +66,7 @@ refract feed --profile ID [--analyze K]                               news ranke
 refract brief --profile ID [--top 3]                                  the strongest news, a paragraph each
 refract news fetch --feeds FILE --data DIR                            RSS / Atom → events
 refract theses --docs DIR --out FILE                                  verified theses from research
-refract eval pairs|run|judge|label|relevance|report …                 experiments, see evaluation.md
+refract eval pairs|run|judge|label|relevance|report|check …           experiments, see evaluation.md
 refract serve | mcp                                                   REST API · MCP server
 refract check | models | schemas                                      endpoint check · models · JSON Schemas
 ```

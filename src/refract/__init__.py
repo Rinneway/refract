@@ -8,7 +8,7 @@ house view, AI inference, hypothesis) and its sources; code enforces grounding a
     from refract import Refract
 
     rf = Refract.from_dir("examples/demo")
-    run = rf.analyze("demo_importer", "ev_rate_hold_ru", role="cfo", language="en")
+    run = rf.analyze("demo_building_materials", "ev_rate_hold_ru", role="cfo", language="en")
     print(run.insight.headline)
 """
 
@@ -18,7 +18,7 @@ from .facade import Refract
 from .knowledge import DataStore
 from .llm import LLMClient, ScriptedLLM
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "ABLATIONS",

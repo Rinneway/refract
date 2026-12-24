@@ -79,6 +79,13 @@ jobs:
           "$bin/refract" demo injection > /dev/null
           "$bin/refract" demo --list
           "$bin/refract" analyze --demo --profile demo_london_studio --event ev_dollar_en --json > insight.json
+          "$bin/refract" eval check --demo --out release-demo --json
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'ubuntu-latest'
+        with:
+          name: release-demo
+          path: ${{ runner.temp }}/release-demo/check.json
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
