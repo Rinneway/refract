@@ -1,8 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "Refract: a traceable LLM agent for grounded, personalised news insights"
-version: 0.2.0
-date-released: 2026-11-07
+version: 0.3.0
 license: MIT
 repository-code: "https://github.com/Rinneway/refract"
 authors:

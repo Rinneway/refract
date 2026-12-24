@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- Run `refract eval check --demo --out runs/release-demo` to replay eight packaged Russian and English examples offline. CI runs this check on the installed wheel on Linux, Windows and macOS.
+- Check saved structured answers with `refract eval check --out DIR`. Use `--require-human NAME` to require a matching human score for every selected answer. Export a fresh sheet for this check. Older labels remain available in reports.
+- Evaluation now checks numbers in headlines and uses the configured impact thresholds. F1 is zero when all positives are missed. Missing language and impact checks no longer count as successes. Undefined statistics are `null` in `summary.json`.
+- Human label import rejects fractional scores and detects answers or contexts that changed since export. Reports skip scores linked to an earlier answer.
 - Docker examples and Compose publish the REST API on host port `15342`. Update host-side clients to use `http://localhost:15342`. The container still listens on `8000`.
 
 ## 0.2.0 — 2026-11-07
