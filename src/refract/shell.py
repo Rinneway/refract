@@ -609,6 +609,8 @@ def run_shell(
 
 
 def _has_readline() -> bool:
+    if sys.platform == "win32":
+        return False
     try:
         import readline  # noqa: F401 — absent on Windows
 
@@ -621,16 +623,20 @@ _HISTORY = Path.home() / ".refract_history"
 
 
 def _load_history() -> None:
+    if sys.platform == "win32":
+        return
     try:
         import readline
 
-        readline.read_history_file(_HISTORY)
         readline.set_history_length(1000)
+        readline.read_history_file(_HISTORY)
     except (ImportError, OSError):  # no readline (Windows) or no history yet
         pass
 
 
 def _save_history() -> None:
+    if sys.platform == "win32":
+        return
     try:
         import readline
 
