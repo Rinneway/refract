@@ -30,11 +30,19 @@ def test_schema_export(tmp_path) -> None:
     assert main(["schemas", "--out", str(tmp_path)]) == 0
     schema = json.loads((tmp_path / "insight.schema.json").read_text(encoding="utf-8"))
     assert "house_view" in schema["properties"]
+    request = json.loads((tmp_path / "insight_request.schema.json").read_text(encoding="utf-8"))
+    assert [s["required"] for s in request["oneOf"]] == [["event_id"], ["news"]]
+    assert request["additionalProperties"] is False
+    assert (tmp_path / "api_error.schema.json").is_file()
+    assert (tmp_path / "job_closed.schema.json").is_file()
+    assert {p.name for p in tmp_path.glob("*.json")} == {
+        p.name for p in (ROOT / "docs" / "schemas").glob("*.json")
+    }
     # docs/schemas is what integrators read: it must match the code (regenerate with `refract schemas`)
     stale = [
         p.name
         for p in sorted(tmp_path.glob("*.json"))
-        if p.read_text(encoding="utf-8") != (ROOT / "docs" / "schemas" / p.name).read_text(encoding="utf-8")
+        if p.read_bytes() != (ROOT / "docs" / "schemas" / p.name).read_bytes()
     ]
     assert not stale, f"run `refract schemas`: {stale}"
 

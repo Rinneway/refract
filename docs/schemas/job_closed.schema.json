@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "const": "closed",
+      "default": "closed",
+      "title": "Status",
+      "type": "string"
+    },
+    "insight_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Insight Id"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    }
+  },
+  "required": [
+    "insight_id",
+    "error"
+  ],
+  "title": "JobClosed",
+  "type": "object"
+}

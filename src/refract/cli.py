@@ -513,6 +513,7 @@ def cmd_check(args) -> int:
 def cmd_schemas(args) -> int:
     from . import schemas as S
     from .agent.progress import InsightProgress
+    from .api_models import HTTP_MODELS
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -530,11 +531,14 @@ def cmd_schemas(args) -> int:
         S.Feed,
         S.Brief,
         InsightProgress,
+        *HTTP_MODELS,
     ]
     for m in models:
         name = "".join("_" + c.lower() if c.isupper() else c for c in m.__name__).lstrip("_")
         (out / f"{name}.schema.json").write_text(
-            json.dumps(m.model_json_schema(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            json.dumps(m.model_json_schema(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
     _out(f"{len(models)} schemas → {out}")
     return 0
@@ -710,7 +714,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--models", default="main,verifier", help="model aliases or ids, comma-separated")
     sp.set_defaults(fn=cmd_check)
 
-    sp = sub.add_parser("schemas", help="export JSON Schemas of the contracts")
+    sp = sub.add_parser("schemas", help="export JSON Schemas for agent and REST API payloads")
     sp.add_argument("--out", default="docs/schemas")
     sp.set_defaults(fn=cmd_schemas)
     return p
