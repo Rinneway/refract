@@ -160,7 +160,7 @@ class DataStore:
         self.events[event.event_id] = event
 
     def search_events(self, query: str, k: int = 3, exclude: str | None = None) -> list[NewsEvent]:
-        evs = [e for e in self.events.values() if e.event_id != exclude]
+        evs = [e for e in list(self.events.values()) if e.event_id != exclude]
         if not evs:
             return []
         index = HybridIndex([f"{e.title} {e.summary}" for e in evs], self.embeddings)

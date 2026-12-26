@@ -55,6 +55,23 @@ def test_each_subject_gets_its_own_order(store) -> None:
     ] == "background"  # grain, not cement
 
 
+def test_feed_uses_a_snapshot_when_news_arrives_during_ranking(store, settings, monkeypatch) -> None:
+    from refract.agent import feed
+
+    original = feed.item
+    rf = Refract(store, settings=settings)
+
+    def insert_event(*args, **kwargs):
+        store.add_event(NEWS)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(feed, "item", insert_event)
+    first = rf.feed("demo_family_saver", top=None, tag=False, include_unrelated=True)
+    second = rf.feed("demo_family_saver", top=None, tag=False, include_unrelated=True)
+    assert NEWS.event_id not in ids(first)
+    assert NEWS.event_id in ids(second) and NEWS.event_id in second.untagged
+
+
 def test_filters(store) -> None:
     p = store.profiles["demo_coffee_ip"]
     everything = rank(p, store.events.values(), top=None, include_unrelated=True)

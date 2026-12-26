@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
 from .common import SCHEMA_VERSION, Confidence, Contract
+
+
+def _with_timezone(value: datetime) -> datetime:
+    """Keep the publisher's offset. Interpret timestamps without one as UTC, as the feed does."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+PublicationTime = Annotated[datetime, AfterValidator(_with_timezone)]
 
 
 class EventType(str, Enum):
@@ -33,7 +42,7 @@ class NewsArticle(Contract):
     url: str
     publisher: str
     title: str
-    published_at: datetime
+    published_at: PublicationTime
     text: str | None = Field(default=None, description="Full text, if you are allowed to store it")
     language: str | None = Field(default=None, description="ru, en…")
 
@@ -53,7 +62,7 @@ class NewsEvent(Contract):
     title: str
     summary: str
     event_type: EventType = EventType.OTHER
-    published_at: datetime = Field(description="Time of the first publication")
+    published_at: PublicationTime = Field(description="Time of the first publication")
     articles: list[NewsArticle] = Field(min_length=1)
     key_facts: list[KeyFact] = Field(default_factory=list)
     industry_codes: list[str] = Field(
