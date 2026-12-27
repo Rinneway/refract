@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.3.0
+## 0.4.0
+
+### REST API and client migration
+
+- Keep the existing paths and HTTP 200 success codes. `POST /insights` returns a job by default and an insight with `?wait=true`. OpenAPI describes both responses, the public summaries, optional bearer authentication and the event stream. `refract schemas` exports the HTTP payloads with the base installation.
+- **Client change.** Send exactly one non-null source, `event_id` or `news`. Missing or conflicting sources, unknown fields, unsupported roles and empty required text return 422. Unknown stored IDs still return 404. Handled errors include a machine-readable `code` alongside `detail`. Validation issues omit the original request body.
+- Multiple readers can follow the same job. Reconnect with `Last-Event-ID` to resume after a numbered event. An already consumed `closed` event returns 204. A failed job reaches `failed` even if the agent stopped before emitting progress. Synchronous requests no longer consume job slots.
+- A job becomes ready after the insight is stored. Experimental drafts that fail validation remain available for local evaluation and no longer cause an HTTP 500 on retrieval. Demo progress uses the recorded role and language.
+
+### Other fixes
+
+- Treat publication times without a timezone as UTC and preserve explicit offsets. Ranking a feed uses a snapshot so incoming events cannot interrupt iteration.
+- Skip Unix history calls on Windows and set the history length even on the first Unix session. Exported JSON Schemas use consistent line endings across platforms.
+
+## 0.3.0 — 2026-12-26
 
 - Run `refract eval check --demo --out runs/release-demo` to replay eight packaged Russian and English examples offline. CI runs this check on the installed wheel on Linux, Windows and macOS.
 - Check saved structured answers with `refract eval check --out DIR`. Use `--require-human NAME` to require a matching human score for every selected answer. Export a fresh sheet for this check. Older labels remain available in reports.
