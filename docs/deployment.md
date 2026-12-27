@@ -59,9 +59,9 @@ For an NVIDIA GPU, uncomment the `deploy` block of `ollama` (this needs the NVID
 
 | Job | What it checks |
 | --- | --- |
-| `lint` | `ruff check`, `ruff format --check`, `pyright src` |
+| `lint` | Ruff checks and formatting, Pyright for Linux and Windows |
 | `test` | `pytest` on Linux (Python 3.10–3.13), Windows and macOS (3.10, 3.13); then the CLI without a model: `refract demo`, `analyze --demo`, `brief --demo`, a scripted `refract shell` session |
-| `package` | `uv build`; the wheel installed alone in a clean environment on Linux, Windows and macOS, run from outside the source tree, so the packaged demo data and recordings are checked |
-| `docker` | the image builds, `docker compose config` is valid, the API in demo mode answers `/health` and `POST /insights` |
+| `package` | Builds and installs the base wheel in isolation on Linux, Windows and macOS. Tests schema export and the packaged recordings outside the repository. |
+| `docker` | Builds the image, checks Compose, exercises synchronous and background analysis, resumes the SSE stream and uploads `openapi.json`. |
 
 None of the jobs needs a key or a model.

@@ -60,4 +60,6 @@ flowchart LR
 
 ## Concurrency
 
-One `Agent` can serve several threads: per-run state lives in thread-local storage. The REST API runs each insight in a background thread and streams its progress events; `DataStore` is shared and read-only during a run except for `add_event`, which is idempotent.
+One `Agent` can serve several threads. Per-run state lives in thread-local storage. The REST API shares one `Refract` instance per app. Feed ranking uses a snapshot of the event list, so an article arriving during a request is considered on the next request.
+
+`POST /insights?wait=true` runs synchronously. The default asynchronous path starts a background thread. Each retained job holds an ordered sequence of SSE frames. Readers use separate cursors and never consume one another's events. The job publishes `ready` after the insight is stored and sends `finished` and `closed` on both success and failure. Job history and insights are process-local. Use a single worker while these stores are in memory.

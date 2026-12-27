@@ -157,7 +157,7 @@ Data folders are described in [integrations.md](integrations.md#your-own-data) a
 | --- | --- |
 | `refract serve [--host 127.0.0.1] [--port 8000] [--data DIR] [--demo]` | REST API with OpenAPI docs at `/docs` (extra `api`) |
 | `refract mcp [--data DIR] [--demo]` | MCP server over stdio for Claude Desktop, Cursor and other clients (extra `mcp`) |
-| `refract schemas --out DIR` | JSON Schemas of the contracts (insight, trace, feed, brief, …) |
+| `refract schemas --out DIR` | Export the agent and [REST API payloads](integrations.md#rest-api) as JSON Schema. Works offline with the base installation, including without FastAPI. |
 
 Endpoints and tools: [integrations.md](integrations.md).
 

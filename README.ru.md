@@ -134,13 +134,15 @@ for claim in run.insight.why_it_matters:
 answer = rf.chat(run.insight.insight_id, "Стоит ли переходить на другой режим?").response
 ```
 
-**REST API** — запустите через Docker или командой `uv run refract serve --port 15342`. Документация API доступна по адресу `http://localhost:15342/docs`.
+**REST API** — для записанных примеров запустите Docker или выполните `uv run refract serve --demo --port 15342`. Чтобы использовать настроенную модель, уберите `--demo`. Документация доступна по адресу `http://localhost:15342/docs`, спецификация — в `/openapi.json`. При обновлении с 0.3 проверьте [форматы запросов, ошибок и событий](docs/integrations.md#rest-api).
 
 ```powershell
 $body = @{ profile_id = 'demo_coffee_ip'; event_id = 'ev_sme_loans_ru'; role = 'entrepreneur' } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -ContentType 'application/json' -Body $body
 curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
+
+Передайте ровно одно поле из двух — `event_id` или `news`. Для получения готового ответа за один запрос добавьте `?wait=true`. Если соединение с потоком прервалось, передайте номер последнего полученного события в заголовке `Last-Event-ID`.
 
 **MCP** — `uv run refract mcp` даёт Claude Desktop, Cursor и другим MCP-клиентам инструменты `list_profiles`, `news_feed`, `analyze_news`, `ask_followup`, `get_trace`, `search_research`.
 
