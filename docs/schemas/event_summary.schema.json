@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "EventType": {
+      "enum": [
+        "monetary_policy",
+        "inflation",
+        "fx",
+        "commodities",
+        "macro_stats",
+        "financial_markets",
+        "regulation",
+        "tax",
+        "sanctions",
+        "trade",
+        "industry",
+        "company",
+        "labor",
+        "logistics",
+        "other"
+      ],
+      "title": "EventType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "published_at": {
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "event_type": {
+      "$ref": "#/$defs/EventType"
+    }
+  },
+  "required": [
+    "event_id",
+    "title",
+    "published_at",
+    "language",
+    "event_type"
+  ],
+  "title": "EventSummary",
+  "type": "object"
+}

@@ -75,21 +75,40 @@ refract check | models | schemas                                      endpoint c
 
 ## REST API
 
-The examples use `http://localhost:15342`. Open `/docs` for the OpenAPI UI.
+The examples use `http://localhost:15342`. Open `/docs` for the interactive UI or use `/openapi.json` to generate clients. Run `refract schemas --out docs/schemas` to export [JSON Schema files](schemas/) without a running server.
 
 | Method | Path | Body / result |
 | --- | --- | --- |
 | GET | `/health` | `{status, version, language, llm_configured, demo, data_problems}` |
-| GET | `/profiles` · `/profiles/{id}` | list · `Profile` |
+| GET | `/profiles` · `/profiles/{id}` | `ProfileSummary[]` · `Profile` |
 | GET | `/profiles/{id}/feed?top=10&since=…&tag=true&all=false&language=…` | `Feed`: stored news ranked for the subject |
 | POST | `/profiles/{id}/brief?top=3&since=…&role=…&language=…` | `Brief`: the strongest news explained (synchronous, one agent run per item) |
-| GET | `/events?limit=50` · `/events/{id}` | list · `NewsEvent` |
-| POST | `/events` | `{title, text, publisher?, url?, published_at?, language?}` → `NewsEvent` |
-| POST | `/insights` | `{profile_id, event_id | news, role?, language?, ablation?}` → `{job_id}`; with `?wait=true` → `Insight` |
+| GET | `/events?limit=50` · `/events/{id}` | `EventSummary[]` · `NewsEvent` |
+| POST | `/events` | [NewsIn](schemas/news_in.schema.json) → `NewsEvent` |
+| POST | `/insights` | [InsightRequest](schemas/insight_request.schema.json) → [JobOut](schemas/job_out.schema.json) by default or `Insight` with `?wait=true` |
 | GET | `/jobs/{job_id}` | `InsightProgress`: status and steps |
-| GET | `/jobs/{job_id}/stream` | Server-Sent Events: `started`, `done`, `finished`, then `closed` with the `insight_id` |
+| GET | `/jobs/{job_id}/stream` | `text/event-stream` with step events, `finished` and [closed](schemas/job_closed.schema.json) |
 | GET | `/insights/{id}` · `/trace` · `/markdown` | `Insight` · `Trace` · Markdown |
-| POST | `/insights/{id}/chat` | `{question, history?}` → `ChatResponse` |
+| POST | `/insights/{id}/chat` | [ChatIn](schemas/chat_in.schema.json) → `ChatResponse`. The path supplies the insight ID. |
+
+### Upgrading from 0.3
+
+Existing routes and HTTP 200 success codes remain unchanged. Request bodies reject unknown fields and trim whitespace before checking length. Send a non-empty `profile_id` and exactly one non-null source, either an existing `event_id` or `news` with a title (3–300 characters) and text (20–20,000 characters). A timestamp without an offset is interpreted as UTC. Use `language` for the output and `news.language` for the article. The role and ablation must be listed in [the request schema](schemas/insight_request.schema.json). Demo mode uses the recorded role and language, including the initial progress snapshot.
+
+For handled errors, branch on HTTP status and the `code` in [ApiError](schemas/api_error.schema.json). `detail` contains a message or a list of validation issues with `loc`, `msg` and `type`. A missing source now returns 422. A well-formed request for an unknown event still returns 404.
+
+| HTTP | Code | When |
+| --- | --- | --- |
+| 401 | `unauthorized` | Missing or invalid bearer token when required |
+| 404 | `not_found` | Unknown profile, event, job or insight |
+| 405 | `method_not_allowed` | Unsupported method for the route |
+| 409 | `demo_unavailable` | The requested analysis or chat has no demo recording |
+| 422 | `invalid_request` | Invalid body, parameter or stream cursor |
+| 502 | `analysis_failed` | A synchronous analysis failed, returned no validated insight or the model was unavailable |
+
+### Tracking a job
+
+The default response has `job_id`, `status: "processing"` and `insight_id: null`. Poll `/jobs/{job_id}` for `processing`, `ready` or `failed`, or subscribe to its stream. On success, fetch `/insights/{insight_id}`. On failure, read `error`. Analysis variants that produce an unvalidated draft can be inspected locally with `refract eval`.
 
 ```powershell
 $body = @{ profile_id = 'demo_coffee_ip'; event_id = 'ev_sme_loans_ru'; role = 'entrepreneur' } | ConvertTo-Json
@@ -97,10 +116,17 @@ $job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -Co
 curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
 
+Each connection starts at the first event unless it supplies `Last-Event-ID`. IDs start at 1 for each job. To resume, send the last ID you processed, for example `curl.exe -N -H "Last-Event-ID: 2" "http://localhost:15342/jobs/$($job.job_id)/stream"`. The server sends only later events. A cursor at `closed` returns 204. A negative, malformed or future ID returns 422. A fresh reader can replay the entire stream while the job remains in memory.
+
 ```javascript
 const es = new EventSource(`/jobs/${jobId}/stream`);
 es.addEventListener("started", (e) => show(JSON.parse(e.data).label));
-es.addEventListener("closed", (e) => { es.close(); load(JSON.parse(e.data).insight_id); });
+es.addEventListener("closed", (e) => {
+  es.close();
+  const { insight_id, error } = JSON.parse(e.data);
+  if (error) show(error);
+  else load(insight_id);
+});
 ```
 
 With `REFRACT_API_TOKEN` set, application routes require `Authorization: Bearer <token>`. `/health` and the FastAPI documentation routes remain public. For browser streaming with authentication, use a streaming `fetch` request that sends the header, or route `EventSource` through an authenticated proxy. Insights live in memory — the newest 500 runs and 1000 jobs; older ones and everything after a restart answer 404 (save runs with the Python API if you need them later).

@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "language": {
+      "enum": [
+        "ru",
+        "en"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "llm_configured": {
+      "title": "Llm Configured",
+      "type": "boolean"
+    },
+    "demo": {
+      "title": "Demo",
+      "type": "boolean"
+    },
+    "data_problems": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Data Problems",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "version",
+    "language",
+    "llm_configured",
+    "demo",
+    "data_problems"
+  ],
+  "title": "Health",
+  "type": "object"
+}

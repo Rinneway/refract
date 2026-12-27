@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Title",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 20000,
+      "minLength": 20,
+      "title": "Text",
+      "type": "string"
+    },
+    "publisher": {
+      "default": "user",
+      "minLength": 1,
+      "title": "Publisher",
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Url"
+    },
+    "published_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Timestamps without an offset use UTC.",
+      "title": "Published At"
+    },
+    "language": {
+      "anyOf": [
+        {
+          "enum": [
+            "ru",
+            "en"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Language"
+    }
+  },
+  "required": [
+    "title",
+    "text"
+  ],
+  "title": "NewsIn",
+  "type": "object"
+}

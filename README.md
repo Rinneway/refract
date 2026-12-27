@@ -134,13 +134,15 @@ for claim in run.insight.why_it_matters:
 answer = rf.chat(run.insight.insight_id, "Should we hedge?").response
 ```
 
-**REST API** — use Docker or run `uv run refract serve --port 15342`. Open the API docs at `http://localhost:15342/docs`.
+**REST API** — use Docker or run `uv run refract serve --demo --port 15342` for the recorded examples. Omit `--demo` to use configured models. Open `http://localhost:15342/docs` or download `/openapi.json`. See the [request, error and stream contracts](docs/integrations.md#rest-api) before upgrading from 0.3.
 
 ```powershell
 $body = @{ profile_id = 'demo_grain_farm'; event_id = 'ev_wheat_en'; language = 'en' } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri 'http://localhost:15342/insights' -ContentType 'application/json' -Body $body
 curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 ```
+
+Send exactly one of `event_id` or `news`. Pass `?wait=true` to receive the completed insight in one request. For asynchronous jobs, resume a stream by sending the last numeric event ID in the `Last-Event-ID` header.
 
 **MCP** — `uv run refract mcp` exposes `list_profiles`, `news_feed`, `analyze_news`, `ask_followup`, `get_trace`, `search_research` to Claude Desktop, Cursor and other MCP clients.
 

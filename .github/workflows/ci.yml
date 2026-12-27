@@ -21,10 +21,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync --all-extras
+      - run: uv sync --locked --all-extras
       - run: uv run ruff check src tests
       - run: uv run ruff format --check src tests
       - run: uv run --with pyright pyright src
+      - run: uv run --with pyright pyright --pythonplatform Windows src
 
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python }})
@@ -44,7 +45,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --all-extras
+      - run: uv sync --locked --all-extras
       - run: uv run pytest
       - name: CLI without a model
         shell: bash
@@ -76,6 +77,9 @@ jobs:
           cd "$RUNNER_TEMP"
           if [ -x wheel-env/Scripts/refract.exe ]; then bin=wheel-env/Scripts; else bin=wheel-env/bin; fi
           "$bin/refract" --version
+          "$bin/refract" schemas --out exported
+          test -s exported/insight_request.schema.json
+          test -s exported/api_error.schema.json
           "$bin/refract" demo injection > /dev/null
           "$bin/refract" demo --list
           "$bin/refract" analyze --demo --profile demo_london_studio --event ev_dollar_en --json > insight.json
@@ -105,5 +109,26 @@ jobs:
           curl -fsS localhost:15342/health | grep -q '"demo":true'
           curl -fsS -X POST "localhost:15342/insights?wait=true" -H 'content-type: application/json' \
             -d '{"profile_id":"demo_grain_farm","event_id":"ev_wheat_en"}' | grep -q headline
+      - name: Verify the API contract and resume a completed stream
+        run: |
+          set -eo pipefail
+          api=http://localhost:15342
+          curl -fsS "$api/openapi.json" -o openapi.json
+          jq -e '.paths["/jobs/{job_id}/stream"].get.responses["200"].content["text/event-stream"]' openapi.json
+          job=$(curl -fsS "$api/insights" -H 'content-type: application/json' \
+            -d '{"profile_id":"demo_grain_farm","event_id":"ev_wheat_en"}' | jq -er .job_id)
+          curl -fsS --max-time 30 "$api/jobs/$job/stream" -o stream.txt
+          grep -q '^event: closed' stream.txt
+          last=$(awk '/^id: / { id=$2 } END { print id }' stream.txt)
+          test "$last" -gt 1
+          curl -fsS --max-time 10 "$api/jobs/$job/stream" -H "Last-Event-ID: $((last-1))" -o tail.txt
+          test "$(grep -c '^event: ' tail.txt)" -eq 1
+          grep -q '^event: closed' tail.txt
+          curl -fsS "$api/jobs/$job" | jq -e '.status == "ready" and .insight_id != null'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: openapi.json
+          if-no-files-found: error
       - if: always()
         run: docker logs refract || true

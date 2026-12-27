@@ -1,0 +1,188 @@
+{
+  "$defs": {
+    "NewsIn": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 300,
+          "minLength": 3,
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 20000,
+          "minLength": 20,
+          "title": "Text",
+          "type": "string"
+        },
+        "publisher": {
+          "default": "user",
+          "minLength": 1,
+          "title": "Publisher",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Timestamps without an offset use UTC.",
+          "title": "Published At"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "enum": [
+                "ru",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        }
+      },
+      "required": [
+        "title",
+        "text"
+      ],
+      "title": "NewsIn",
+      "type": "object"
+    },
+    "ReaderRole": {
+      "description": "Who reads the insight. The role sets depth, tone and which blocks are expanded.",
+      "enum": [
+        "owner",
+        "ceo",
+        "cfo",
+        "chief_accountant",
+        "treasurer",
+        "entrepreneur",
+        "individual",
+        "other"
+      ],
+      "title": "ReaderRole",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Give exactly one non-null source, either a stored event ID or inline news.",
+  "oneOf": [
+    {
+      "properties": {
+        "event_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id"
+      ]
+    },
+    {
+      "properties": {
+        "news": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "news"
+      ]
+    }
+  ],
+  "properties": {
+    "profile_id": {
+      "minLength": 1,
+      "title": "Profile Id",
+      "type": "string"
+    },
+    "event_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Event Id"
+    },
+    "news": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NewsIn"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "role": {
+      "$ref": "#/$defs/ReaderRole",
+      "default": "cfo"
+    },
+    "language": {
+      "anyOf": [
+        {
+          "enum": [
+            "ru",
+            "en"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Language"
+    },
+    "ablation": {
+      "default": "full",
+      "enum": [
+        "full",
+        "no_attribution",
+        "no_cap",
+        "no_plan",
+        "no_policy",
+        "no_reconcile",
+        "no_revise",
+        "no_rules",
+        "no_self_check",
+        "no_verifier"
+      ],
+      "title": "Ablation",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile_id"
+  ],
+  "title": "InsightRequest",
+  "type": "object"
+}

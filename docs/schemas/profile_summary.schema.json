@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "SubjectKind": {
+      "enum": [
+        "company",
+        "sole_proprietor",
+        "self_employed",
+        "individual"
+      ],
+      "title": "SubjectKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "profile_id": {
+      "title": "Profile Id",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/SubjectKind"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Name"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile_id",
+    "kind",
+    "name",
+    "summary"
+  ],
+  "title": "ProfileSummary",
+  "type": "object"
+}

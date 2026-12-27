@@ -106,3 +106,17 @@ def test_completion_lists_commands(rf) -> None:
     sh = Shell(rf, stdin=io.StringIO(""), stdout=io.StringIO(), interactive=False)
     assert sh.completenames("an") == ["analyze"]
     assert "EOF" not in sh.completenames("")
+
+
+def test_history_is_optional_on_windows(monkeypatch, tmp_path) -> None:
+    import sys
+
+    from refract import shell
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(shell, "_HISTORY", tmp_path / "history")
+    monkeypatch.setitem(sys.modules, "readline", object())  # no Unix history functions
+    assert not shell._has_readline()
+    shell._load_history()
+    shell._save_history()
+    assert not shell._HISTORY.exists()

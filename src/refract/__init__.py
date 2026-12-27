@@ -18,7 +18,7 @@ from .facade import Refract
 from .knowledge import DataStore
 from .llm import LLMClient, ScriptedLLM
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "ABLATIONS",

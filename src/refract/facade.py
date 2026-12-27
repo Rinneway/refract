@@ -2,7 +2,7 @@
 
 rf = Refract.from_dir("examples/demo")
 event = rf.news_from_text("ЦБ сохранил ставку", "Совет директоров…", publisher="Пресс-служба")
-run = rf.analyze("demo_importer", event, role="cfo", language="ru")
+run = rf.analyze("demo_building_materials", event, role="cfo", language="ru")
 answer = rf.chat(run.insight.insight_id, "А что с поставщиками?")
 """
 
@@ -243,17 +243,20 @@ class Refract:
         profile = self.store.profiles[profile_id]
         lang = norm_lang(language or self.settings.language)
         untagged: list[str] = []
-        for event in list(self.store.events.values()):
+        # A concurrent POST /events must not change this feed halfway through tagging or ranking.
+        events = list(self.store.events.values())
+        for index, event in enumerate(events):
             if event.macro_factors or (since and _aware(event.published_at) < _aware(since)):
                 continue
             tagged = tag_event(self.llm, self.settings, event, lang) if tag and self._can_tag() else None
             if tagged is not None:
+                events[index] = tagged
                 self.store.add_event(tagged)
             else:
                 untagged.append(event.event_id)
         return rank_feed(
             profile,
-            self.store.events.values(),
+            events,
             lang=lang,
             policy=self.impact_policy,
             top=top,

@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "status": {
+      "const": "processing",
+      "default": "processing",
+      "title": "Status",
+      "type": "string"
+    },
+    "insight_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Insight Id"
+    }
+  },
+  "required": [
+    "job_id"
+  ],
+  "title": "JobOut",
+  "type": "object"
+}
