@@ -24,7 +24,7 @@ import hmac
 import logging
 import os
 import threading
-import uuid
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Any, Literal
 
@@ -38,6 +38,7 @@ from . import __version__
 from .agent import ablation
 from .agent.progress import InsightProgress, ProgressTracker
 from .api_jobs import ANALYSIS_FAILED, NO_INSIGHT, Job
+from .api_limits import AnalysisPool, Busy, positive_limit
 from .api_models import (
     ApiError,
     ChatIn,
@@ -52,7 +53,6 @@ from .api_models import (
 from .demo import DemoError
 from .facade import Refract, news_from_text
 from .llm import LLMError
-from .recent import Recent
 from .render import insight_markdown
 from .schemas import Brief, ChatResponse, Feed, Insight, NewsEvent, Profile, ReaderRole, Trace
 
@@ -64,12 +64,20 @@ ERRORS = {
     405: "method_not_allowed",
     409: "demo_unavailable",
     422: "invalid_request",
+    503: "server_busy",
     502: "analysis_failed",
 }
 
 
 def _responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
-    return {status: {"model": ApiError, "description": ERRORS[status]} for status in statuses}
+    responses: dict[int | str, dict[str, Any]] = {
+        status: {"model": ApiError, "description": ERRORS[status]} for status in statuses
+    }
+    if 503 in statuses:
+        responses[503]["headers"] = {
+            "Retry-After": {"description": "Seconds before retrying", "schema": {"type": "integer"}}
+        }
+    return responses
 
 
 def _error(status: int, detail: str | list[ValidationIssue], headers=None) -> JSONResponse:
@@ -82,7 +90,12 @@ def create_app(rf: Refract | None = None) -> FastAPI:
         title="Refract API", version=__version__, description="Grounded, personalised insights from news."
     )
     init_lock = threading.Lock()
-    jobs: Recent[str, Job] = Recent(1000)
+    jobs = AnalysisPool(
+        positive_limit("REFRACT_API_MAX_CONCURRENT", 4), positive_limit("REFRACT_API_KEEP_JOBS", 1000)
+    )
+    event_limit = positive_limit("REFRACT_API_MAX_EVENTS", 1000)
+    event_lock = threading.Lock()
+    added_events = 0
     token = os.getenv("REFRACT_API_TOKEN")
 
     def get_rf() -> Refract:
@@ -110,6 +123,10 @@ def create_app(rf: Refract | None = None) -> FastAPI:
     def model_error(_request, exc: LLMError) -> JSONResponse:
         log.error("Model request failed (%s)", type(exc).__name__)
         return _error(502, ANALYSIS_FAILED)
+
+    @app.exception_handler(Busy)
+    def busy(_request, exc: Busy) -> JSONResponse:
+        return _error(503, "Analysis capacity reached. Try again later.", {"Retry-After": "2"})
 
     def auth(
         credentials: HTTPAuthorizationCredentials | None = Depends(HTTPBearer(auto_error=False)),
@@ -141,14 +158,14 @@ def create_app(rf: Refract | None = None) -> FastAPI:
             ProfileSummary.model_validate(p, from_attributes=True) for p in get_rf().store.profiles.values()
         ]
 
-    @routes.get("/profiles/{profile_id}", responses=_responses(404, 422))
-    def profile(profile_id: str) -> Profile:
+    @routes.get("/profiles/{profile_id}", responses=_responses(404, 422), response_model=Profile)
+    def profile(profile_id: str) -> JSONResponse:
         p = get_rf().store.profiles.get(profile_id)
         if not p:
             raise HTTPException(404, "profile not found")
-        return p
+        return JSONResponse(p.snapshot())
 
-    @routes.get("/profiles/{profile_id}/feed", responses=_responses(404, 422, 502))
+    @routes.get("/profiles/{profile_id}/feed", responses=_responses(404, 422, 502, 503))
     def feed(
         profile_id: str,
         top: int = Query(10, ge=1, le=200),
@@ -161,9 +178,10 @@ def create_app(rf: Refract | None = None) -> FastAPI:
         r = get_rf()
         if profile_id not in r.store.profiles:
             raise HTTPException(404, "profile not found")
-        return r.feed(profile_id, top=top, since=since, tag=tag, include_unrelated=all, language=language)
+        with jobs.slot() if tag else nullcontext():
+            return r.feed(profile_id, top=top, since=since, tag=tag, include_unrelated=all, language=language)
 
-    @routes.post("/profiles/{profile_id}/brief", responses=_responses(404, 422, 502))
+    @routes.post("/profiles/{profile_id}/brief", responses=_responses(404, 422, 502, 503))
     def brief(
         profile_id: str,
         top: int = Query(3, ge=1, le=10),
@@ -176,7 +194,10 @@ def create_app(rf: Refract | None = None) -> FastAPI:
         r = get_rf()
         if profile_id not in r.store.profiles:
             raise HTTPException(404, "profile not found")
-        return r.brief(profile_id, top=top, since=since, role=role.value if role else None, language=language)
+        with jobs.slot():
+            return r.brief(
+                profile_id, top=top, since=since, role=role.value if role else None, language=language
+            )
 
     @routes.get("/events", responses=_responses(422))
     def events(limit: int = Query(50, ge=1, le=500)) -> list[EventSummary]:
@@ -190,13 +211,30 @@ def create_app(rf: Refract | None = None) -> FastAPI:
             raise HTTPException(404, "event not found")
         return e
 
-    @routes.post("/events", responses=_responses(422))
-    def add_event(news: NewsIn) -> NewsEvent:
+    @routes.post(
+        "/events",
+        response_model=NewsEvent,
+        responses={**_responses(422), 409: {"model": ApiError, "description": "event_store_full"}},
+    )
+    def add_event(news: NewsIn) -> NewsEvent | JSONResponse:
+        nonlocal added_events
         e = news_from_text(**news.model_dump())
-        get_rf().store.add_event(e)
+        store = get_rf().store
+        with event_lock:
+            existing = store.events.get(e.event_id)
+            if existing is not None:
+                return existing
+            if added_events >= event_limit:
+                error = ApiError(
+                    code="event_store_full",
+                    detail="Event limit reached. Use inline news for one-off analysis.",
+                )
+                return JSONResponse(error.model_dump(mode="json"), status_code=409)
+            store.add_event(e)
+            added_events += 1
         return e
 
-    @routes.post("/insights", responses=_responses(404, 409, 422, 502))
+    @routes.post("/insights", responses=_responses(404, 409, 422, 502, 503))
     def start(req: InsightRequest, wait: bool = False) -> JobOut | Insight:
         """Return a processing job by default. With `wait=true` return the completed insight instead."""
         r = get_rf()
@@ -217,7 +255,15 @@ def create_app(rf: Refract | None = None) -> FastAPI:
             lang, role = rec.language, rec.role
 
         def analyze(job: Job | None = None) -> Insight | None:
-            run = r.analyze(req.profile_id, ev, role=role, language=lang, config=cfg, on_progress=job)
+            run = r.analyze(
+                req.profile_id,
+                ev,
+                role=role,
+                language=lang,
+                config=cfg,
+                on_progress=job,
+                store_event=req.news is None,
+            )
             if not run.insight or not run.insight.validated:
                 # Ablation experiments can retain invalid drafts locally for scoring.
                 log.warning("No validated insight for trace %s", run.trace.trace_id)
@@ -225,31 +271,29 @@ def create_app(rf: Refract | None = None) -> FastAPI:
             return run.insight
 
         if wait:
-            try:
-                result = analyze()
-            except Exception as exc:
-                log.error("Synchronous analysis failed (%s)", type(exc).__name__)
-                raise HTTPException(502, ANALYSIS_FAILED) from exc
+            with jobs.slot():
+                try:
+                    result = analyze()
+                except Exception as exc:
+                    log.error("Synchronous analysis failed (%s)", type(exc).__name__)
+                    raise HTTPException(502, ANALYSIS_FAILED) from exc
             if result is None:
                 raise HTTPException(502, NO_INSIGHT)
             return result
 
-        job_id = uuid.uuid4().hex[:12]
         job = Job(
             ProgressTracker(ev.event_id, req.profile_id, role, lang=lang, institution=r.settings.institution)
         )
-        jobs[job_id] = job
 
-        def work() -> None:
-            try:
-                result = analyze(job)
-            except Exception as exc:  # noqa: BLE001 — every worker must publish a terminal state
-                log.error("Analysis job %s failed (%s)", job_id, type(exc).__name__)
-                job.close(None, ANALYSIS_FAILED)
-            else:
-                job.close(result.insight_id if result else None)
+        def work() -> str | None:
+            result = analyze(job)
+            return result.insight_id if result else None
 
-        threading.Thread(target=work, daemon=True).start()
+        try:
+            job_id = jobs.submit(job, work)
+        except RuntimeError as exc:
+            log.error("Could not start analysis worker (%s)", type(exc).__name__)
+            raise Busy from exc
         return JobOut(job_id=job_id)
 
     def _job(job_id: str) -> Job:
@@ -305,11 +349,12 @@ def create_app(rf: Refract | None = None) -> FastAPI:
     def markdown(insight_id: str) -> str:
         return insight_markdown(_run(insight_id).insight, get_rf().settings.institution)
 
-    @routes.post("/insights/{insight_id}/chat", responses=_responses(404, 409, 422, 502))
+    @routes.post("/insights/{insight_id}/chat", responses=_responses(404, 409, 422, 502, 503))
     def chat(insight_id: str, body: ChatIn) -> ChatResponse:
         _run(insight_id)
         try:
-            return get_rf().chat(insight_id, body.question, body.history).response
+            with jobs.slot():
+                return get_rf().chat(insight_id, body.question, body.history).response
         except KeyError as exc:
             if exc.args != (insight_id,):
                 raise
