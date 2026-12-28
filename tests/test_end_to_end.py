@@ -274,6 +274,10 @@ def test_rest_api(server) -> None:
     with api.stream("GET", f"/jobs/{job['job_id']}/stream") as s:
         body = "".join(s.iter_text())
     assert "event: closed" in body and api.get(f"/jobs/{job['job_id']}").json()["status"] == "ready"
+    inline_id = api.get(f"/jobs/{job['job_id']}").json()["event_id"]
+    assert api.get(f"/events/{inline_id}").status_code == 404
+    assert api.post("/events", json=news).json()["event_id"] == inline_id
+    assert api.get(f"/events/{inline_id}").status_code == 200
 
 
 def test_mcp_server(server) -> None:

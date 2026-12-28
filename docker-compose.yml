@@ -44,6 +44,9 @@ services:
       REFRACT_MODEL: ${MAIN_MODEL:-qwen3.5:9b}
       REFRACT_VERIFIER_MODEL: ${VERIFIER_MODEL:-gemma4:e4b}
       REFRACT_LANGUAGE: ${REFRACT_LANGUAGE:-ru}
+      REFRACT_API_MAX_CONCURRENT: ${REFRACT_API_MAX_CONCURRENT:-1}
+      REFRACT_API_KEEP_JOBS: ${REFRACT_API_KEEP_JOBS:-1000}
+      REFRACT_API_MAX_EVENTS: ${REFRACT_API_MAX_EVENTS:-1000}
       # REFRACT_DATA_DIR: /data            # with the volume below; default: the packaged demo data
       # REFRACT_API_TOKEN: change-me       # require `Authorization: Bearer …`
     volumes:

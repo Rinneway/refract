@@ -32,6 +32,39 @@ from refract.schemas import (
 from refract.textutil import invented_numbers, trim_sentence
 from tests.conftest import NOW
 
+
+def test_merge_keeps_errors_even_when_a_warning_arrives_first() -> None:
+    warning = VerificationIssue(
+        code=IssueCode.CONTRADICTION, severity="warning", claim_id="c", message="check"
+    )
+    other = warning.model_copy(update={"claim_id": "d"})
+    error = warning.model_copy(update={"severity": "error", "message": "remove"})
+    assert checks.merge([warning, other], [error]) == [error, other]
+    assert checks.merge([error], [warning]) == [error]
+
+
+def test_fallback_uses_the_article_that_supplied_the_fact(store) -> None:
+    from refract.agent.context import InsightContext
+    from refract.demo import _rate_draft
+    from refract.schemas.news import KeyFact
+
+    event = store.events["ev_rate_hold_ru"].model_copy(deep=True)
+    first = event.articles[0]
+    second = first.model_copy(update={"article_id": "second", "title": "Second article"})
+    event.articles = [first, second]
+    fact = KeyFact(fact_id="k", article_id="second", text="Second article fact")
+    event.key_facts = [fact]
+    ctx = InsightContext(profile=store.profiles["demo_building_materials"], event=event)
+    draft = InsightContent.model_validate(_rate_draft(False)).model_copy(update={"what_happened": []})
+    repaired, _ = checks.fallback_blocks(draft, ctx)
+    assert repaired.what_happened[0].text == fact.text
+    assert repaired.what_happened[0].source_ids == ["src_second"]
+    fact.article_id = "missing"
+    repaired, _ = checks.fallback_blocks(draft, ctx)
+    assert repaired.what_happened[0].text == first.title
+    assert repaired.what_happened[0].source_ids == [f"src_{first.article_id}"]
+
+
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "qwen_usn_run.json").read_text(encoding="utf-8"))
 
 
@@ -508,6 +541,12 @@ def test_counterparty_codes_never_reach_the_reader(store) -> None:
     named, notes = checks.name_counterparties(content, profile, "en")
     assert named.headline == "Imports from the supplier with 14% of outgoing payments get cheaper"
     assert notes and "cp_import_309" in notes[0]
+    upper, _ = checks.name_counterparties(
+        content.model_copy(update={"headline": content.headline.replace("cp_import_309", "CP_IMPORT_309")}),
+        profile,
+        "en",
+    )
+    assert upper.headline == named.headline
     ru, _ = checks.name_counterparties(
         content.model_copy(update={"headline": "Платёж контрагенту cp_dev_101"}), profile, "ru"
     )

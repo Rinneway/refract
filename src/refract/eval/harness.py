@@ -297,7 +297,7 @@ class Experiment:
             "llm_calls": run.trace.totals.llm_calls,
             "iterations": run.trace.totals.iterations,
             "trace": run.trace.model_dump(mode="json"),
-            "state": run.state.model_dump(mode="json"),
+            "state": run.state.snapshot(),
             "objective": self.objective(content, full_ctx, structured=True),
         }
 

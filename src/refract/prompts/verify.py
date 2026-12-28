@@ -6,7 +6,7 @@ from ..i18n import norm_lang
 from ..schemas import InsightContent
 from . import rule
 
-VERSION = "verify-v7"
+VERSION = "verify-v8"
 
 SYSTEM = {
     "ru": """Ты — строгий проверяющий аналитических материалов. Тебе дан тот же контекст, что видел автор \
@@ -16,6 +16,9 @@ SYSTEM = {
 и вывод из контекста — не противоречие. Излишняя уверенность в любом утверждении — например, законопроект или \
 прогноз подан как решённое дело, — это warning с fix_hint («смягчи: если закон примут…»), а не contradiction. Прежде чем пометить ошибку, найди в контексте фразу, на которую опирается \
 утверждение, и процитируй её в message; не нашёл — так и напиши.
+Проверь базу сравнения и период. Если автор выдал один уровень за установленную динамику, обычный процесс за \
+изменение или накопленный итог за текущий объём, это фактическая ошибка. Укажи claim_id и потребуй убрать \
+выдуманное изменение. Отличай такие утверждения от явно условного сценария.
 2. number_not_in_sources — только для конкретного числа (процент, сумма, дата), которого нет в контексте.
 3. house_view и origin=house_view: прогнозы, оценки и выводы из тезисов и фрагментов аналитики — это и есть \
 позиция института, даже если они общие, а не про этого субъекта. house_view_without_research — только если \
@@ -41,6 +44,9 @@ generalisation and inference from the context are not contradictions. Overstated
 e.g. a bill or a forecast presented as settled — is a warning with a fix_hint ("soften: if the law is passed…"), \
 not a contradiction. Before flagging an error, find the phrase in \
 the context the statement relies on and quote it in message; if you did not find it, say so.
+Check the comparison and period. Reporting a single level as an established trend, an existing practice as a \
+change, or a cumulative total as current volume is a factual error. Give its claim_id and request removal of \
+the invented change. Distinguish such claims from explicitly conditional scenarios.
 2. number_not_in_sources — only for a specific number (percentage, amount, date) absent from the context.
 3. house_view and origin=house_view: forecasts, assessments and conclusions from the theses and research excerpts \
 are the house view, even if they are general rather than about this subject. house_view_without_research — only if \

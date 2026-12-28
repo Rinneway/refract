@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from ..i18n import norm_lang, t
 from ..schemas import InsightContent
 
-VERSION = "headline-v2"
+VERSION = "headline-v3"
 MAX_CHARS = 120
 
 
@@ -27,6 +27,7 @@ SYSTEM = {
 - только то, что есть в утверждениях ниже; ничего не добавляй;
 - прогноз подавай как прогноз («институт ожидает…», «может…»), вывод AI и гипотезу — без категоричности;
 - числа — только из утверждений, и не больше одного-двух;
+- если данных о динамике нет, не заявляй рост или снижение. Укажи, что нужно проверить для принятия решения;
 - учти замечания к прежнему заголовку и не повторяй их.
 Пиши по-русски.""",
     "en": f"""You are an editor of {{institution}} research. Write the insight's headline for the reader: one \
@@ -36,6 +37,7 @@ Rules:
 - only what the statements below say; add nothing;
 - present a forecast as a forecast ("expects…", "may…"), an AI inference or a hypothesis without certainty;
 - numbers only from the statements, and no more than one or two;
+- without evidence of a change, avoid claiming a rise or fall. Say what needs checking before a decision;
 - take the findings about the previous headline into account and do not repeat them.
 Write in English.""",
 }

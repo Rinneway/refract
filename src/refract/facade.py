@@ -189,9 +189,11 @@ class Refract:
         language: str | None = None,
         config: AgentConfig | None = None,
         on_progress=None,
+        store_event: bool = True,
     ) -> AgentRun:
         """Run the agent for one subject × event pair. `event` may be an id, a `NewsEvent` or
-        `{"title": …, "text": …, "publisher": …, "url": …}`."""
+        `{"title": …, "text": …, "publisher": …, "url": …}`. Set `store_event=False` to keep a pasted
+        article and its tags in the run without adding them to the shared feed."""
         if isinstance(profile, Profile):
             self.store.add_profile(profile)
             profile = profile.profile_id
@@ -209,7 +211,9 @@ class Refract:
             rec = self.replay.find(profile, event, role, lang)
             role, lang, llm = rec.role, rec.language, self.replay.llm(rec, self.settings)
         cfg = replace(config or self.config, language=lang)
-        run = self.agent(cfg, on_progress, llm).run(profile, event, role=role, language=lang)
+        run = self.agent(cfg, on_progress, llm).run(
+            profile, event, role=role, language=lang, store_event=store_event
+        )
         if rec is not None:
             run.trace.config["replay"] = rec.key
         if run.insight:
@@ -332,7 +336,7 @@ class Refract:
         data = {
             "insight": run.insight.model_dump(mode="json") if run.insight else None,
             "trace": run.trace.model_dump(mode="json"),
-            "state": run.state.model_dump(mode="json"),
+            "state": run.state.snapshot(),
             "issues": [i.model_dump(mode="json") for i in run.issues],
         }
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

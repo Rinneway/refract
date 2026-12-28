@@ -102,6 +102,8 @@ class ApiError(Contract):
         "method_not_allowed",
         "demo_unavailable",
         "invalid_request",
+        "server_busy",
+        "event_store_full",
         "analysis_failed",
         "http_error",
     ]

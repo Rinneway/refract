@@ -207,6 +207,9 @@ Environment variables override `refract.toml`. A `.env` file in the current fold
 | `REFRACT_TIMEOUT_SCALE`, `LLM_TIMEOUT_S` | multiplier of step timeouts (3–5 for local models); request timeout |
 | `LLM_CACHE_DIR`, `LLM_LOG_PATH` | answer cache (default `.cache/llm`); call log (default `logs/llm_calls.jsonl`) |
 | `REFRACT_API_TOKEN` | for `serve`: require `Authorization: Bearer <token>` |
+| `REFRACT_API_MAX_CONCURRENT` | shared analysis slots for `serve` (default 4, Compose 1) |
+| `REFRACT_API_KEEP_JOBS` | completed jobs retained per app (default 1000) |
+| `REFRACT_API_MAX_EVENTS` | additional distinct events via `POST /events` (default 1000) |
 | `REFRACT_RECORDINGS` | for `--demo`: replay this recordings file instead of the packaged one |
 | `NO_COLOR` | no colours in `refract shell` |
 

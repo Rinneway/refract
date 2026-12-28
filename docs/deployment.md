@@ -32,6 +32,18 @@ A model on the host (for example Ollama) is reachable from the container at `htt
 
 Set `REFRACT_API_TOKEN` to require `Authorization: Bearer <token>` on application routes. `/health` and the FastAPI documentation routes stay public. Restrict access to those routes at the proxy if you expose the service beyond a trusted network. The container health check calls `/health` on port `8000` every 30 seconds.
 
+## API capacity
+
+Use one API worker per deployment while runs and jobs live in memory. Configure these positive integers (up to nine decimal digits) before the app starts. Invalid values stop startup.
+
+| Environment variable | Default | Scope |
+| --- | --- | --- |
+| `REFRACT_API_MAX_CONCURRENT` | 4, or 1 in Compose | Active HTTP requests that can call the model, including asynchronous work after the HTTP response |
+| `REFRACT_API_KEEP_JOBS` | 1000 | Completed jobs in completion order, including failed jobs |
+| `REFRACT_API_MAX_EVENTS` | 1000 | Distinct new articles added with `POST /events` since startup |
+
+Compose starts with one slot for local inference. Size this limit for the model server and available memory. Each app has its own limits. For a full event store, use inline news for single requests or load persistent events from a data directory before restarting. A restart discards in-memory events, jobs and insights. See [client retry behaviour](integrations.md#capacity-and-retention).
+
 ## Docker Compose with local models
 
 `docker-compose.yml` runs three services:

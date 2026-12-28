@@ -6,7 +6,7 @@ from ..i18n import norm_lang
 from ..schemas import IMPACT_LEVEL_DEFINITIONS, ImpactLevel
 from . import output_language, rule
 
-VERSION = "insight-v11"
+VERSION = "insight-v14"
 
 SYSTEM = {
     "ru": """Ты — аналитик {institution_gen}. Ты готовишь персональный инсайт для читателя — руководителя компании, \
@@ -26,6 +26,13 @@ SYSTEM = {
 - ai — твой вывод; укажи source_ids, на которые он опирается.
 - hypothesis — допущение, которое нельзя проверить данными (например, о характере отношений с контрагентом: по \
 платежам видно только оборот). Укажи подтверждения и оговорку в caveat.
+
+Проверь, что изменилось. Если источник сообщает только уровень показателя или описывает действующий порядок, \
+не заявляй о росте, падении или смене порядка без явного сравнения. Сохраняй период накопительного итога. \
+Завершённые операции не измеряют будущие заказы, а общий объём рынка не показывает доступный субъекту объём. \
+Чувствительность профиля описывает возможный эффект изменения фактора и не доказывает, что изменение произошло. \
+Если направление для субъекта неизвестно, выбери unclear. Укажи недостающие данные и предложи, как их проверить \
+до изменения планов. Применяй это и к заголовку, и к связанным новостям.
 
 Правила:
 1. why_it_matters: каждое утверждение обязано ссылаться на признаки субъекта — в features перечисли ключи из списка \
@@ -97,6 +104,13 @@ the institution anything that is not in its theses.
 - hypothesis — an assumption the data cannot confirm (e.g. about the nature of a relationship with a counterparty: \
 payments show only turnover). Give the supporting evidence and a caveat.
 
+Check what changed. A level or an existing practice alone does not establish growth, decline or a change of \
+practice. Require a comparison and preserve the time span of cumulative totals. Completed transactions do not \
+measure future orders. Market totals do not show what is available to this subject. A profile exposure describes \
+a possible effect if a factor changes, not evidence that it changed. Use unclear if the direction for the subject \
+is unknown. Identify missing data and suggest how to check it before changing plans. Apply this to the headline \
+and related news too.
+
 Rules:
 1. why_it_matters: every statement must cite subject features — list keys from the "Features" list in features. \
 Do not invent keys. Do not attribute to the subject products, operations, counterparties or figures that are not \
@@ -152,8 +166,25 @@ Reader: {role}. Their main question: {main_question} Depth: {depth} Tone: {tone}
 {focus}; keep the others short.""",
 }
 TASK = {
-    "ru": "Подготовь инсайт строго по JSON-схеме.",
-    "en": "Prepare the insight strictly by the JSON schema.",
+    "ru": (
+        "Подготовь инсайт строго по JSON-схеме. Сначала определи, с чем источник сравнивает показатель. "
+        "Без базы сравнения опиши в заголовке и выводах, что пока неизвестно для решения читателя. "
+        "Образец для сводки без сопоставимого периода: «Для планирования выпуска не хватает подтверждённых "
+        "заказов. Уточните сроки и объёмы у покупателей». Для описания действующей схемы поставок: "
+        "«Уточните доступный объём и условия поставки, прежде чем менять закупки». "
+        "Оставь связанные новости за рамками ответа, если они не доказывают причинную связь. "
+        "Предложи конкретную проверку у покупателя или поставщика, если от этого зависит решение. "
+        "Идентификаторы источников и признаков оставь только в полях source_ids и features."
+    ),
+    "en": (
+        "Prepare the insight strictly by the JSON schema. First identify what the source compares. "
+        "Without a baseline, focus the headline and conclusions on what is still unknown for the decision. "
+        "For example, when a report has no comparable period: 'Check the volume and timing of confirmed "
+        "orders before scheduling production.' For an existing supply arrangement: 'Confirm availability "
+        "and delivery terms before changing procurement.' Omit unrelated causal inferences. Suggest a specific "
+        "check with a buyer or supplier when the decision depends on it. Put source and feature IDs only "
+        "in source_ids and features."
+    ),
 }
 
 

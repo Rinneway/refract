@@ -14,6 +14,7 @@ from ...textutil import first_percent, invented_numbers, normalize, script_share
 from ..context import InsightContext, known_feature
 from ..impact import above, thesis_fits
 from .arithmetic import arithmetic_issues
+from .comparisons import comparison_issues, unsupported_change
 from .messages import finding
 
 HEADLINE = "headline"
@@ -254,6 +255,19 @@ def rule_check(content: InsightContent, ctx: InsightContext) -> list[Verificatio
         ]
     )
     issues += arithmetic_issues(content, context, lang, event_text)
+    issues += comparison_issues(content, ctx)
+    if unsupported_change(
+        content.headline, " ".join(c.text for c in content.what_happened + content.house_view)
+    ):
+        issues.append(
+            VerificationIssue(
+                code=IssueCode.CONTRADICTION,
+                severity="error",
+                claim_id=HEADLINE,
+                message=finding("headline_change", lang),
+                fix_hint=finding("change_hint", lang),
+            )
+        )
     if extra := invented_numbers([content.headline], context):
         issues.append(
             VerificationIssue(
@@ -314,14 +328,15 @@ def rule_check(content: InsightContent, ctx: InsightContext) -> list[Verificatio
 
 
 def merge(*groups: list[VerificationIssue]) -> list[VerificationIssue]:
-    seen, out = set(), []
+    """Keep the strongest finding per claim and code in first-seen order."""
+    findings: dict[tuple[str | None, IssueCode], VerificationIssue] = {}
     for group in groups:
-        for i in group:
-            key = (i.claim_id, i.code)
-            if key not in seen:
-                seen.add(key)
-                out.append(i)
-    return out
+        for issue in group:
+            key = (issue.claim_id, issue.code)
+            previous = findings.get(key)
+            if previous is None or (issue.severity == "error" and previous.severity == "warning"):
+                findings[key] = issue
+    return list(findings.values())
 
 
 def errors(issues: list[VerificationIssue]) -> list[VerificationIssue]:

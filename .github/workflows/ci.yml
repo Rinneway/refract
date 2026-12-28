@@ -104,7 +104,7 @@ jobs:
       - run: docker compose config -q
       - name: API in demo mode answers
         run: |
-          docker run -d --name refract -p 15342:8000 refract:ci
+          docker run -d --name refract -e REFRACT_API_MAX_EVENTS=1 -p 15342:8000 refract:ci
           for i in $(seq 1 30); do curl -fsS localhost:15342/health && break; sleep 1; done
           curl -fsS localhost:15342/health | grep -q '"demo":true'
           curl -fsS -X POST "localhost:15342/insights?wait=true" -H 'content-type: application/json' \
@@ -125,6 +125,16 @@ jobs:
           test "$(grep -c '^event: ' tail.txt)" -eq 1
           grep -q '^event: closed' tail.txt
           curl -fsS "$api/jobs/$job" | jq -e '.status == "ready" and .insight_id != null'
+      - name: Check the event limit and duplicate handling
+        run: |
+          set -eo pipefail
+          url=http://localhost:15342/events
+          article='{"title":"Test delivery","text":"The scheduled delivery has arrived."}'
+          first=$(curl -fsS "$url" --json "$article" | jq -er .event_id)
+          test "$(curl -fsS "$url" --json "$article" | jq -er .event_id)" = "$first"
+          status=$(curl -sS "$url" -o error.json -w '%{http_code}' --json '{"title":"Another article","text":"A second delivery is due tomorrow."}')
+          test "$status" = 409
+          jq -e '.code == "event_store_full"' error.json
       - uses: actions/upload-artifact@v4
         with:
           name: openapi

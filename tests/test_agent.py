@@ -37,6 +37,35 @@ def test_injection_demo_is_neutralised() -> None:
     assert any("предела" in i for i in rule.issues)
 
 
+@pytest.mark.parametrize("with_other_comparison", [False, True])
+def test_unsupported_headline_stays_out_of_the_fallback(store, settings, with_other_comparison) -> None:
+    event = store.events["ev_rate_hold_ru"].model_copy(deep=True)
+    if not with_other_comparison:
+        event.articles[0].text = "Центробанк сохранил ставку на уровне 14% годовых."
+    draft = _rate_draft(False)
+    trend = "Рост числа обращений может повысить расходы компании."
+    draft["headline"] = trend
+    draft["why_it_matters"][0].update(
+        text=trend, origin="ai", source_ids=["src_art_rate_hold_ru", "src_profile"]
+    )
+    a, llm = agent(
+        store,
+        settings,
+        {
+            "plan": [RATE_PLAN],
+            "draft_insight": [draft],
+            "verify": [OK],
+            "revise": [draft],
+            "headline": [{"headline": trend}],
+        },
+    )
+    run = a.run("demo_building_materials", event)
+    assert run.ok and "headline" in llm.steps
+    assert run.insight.headline != trend
+    if not with_other_comparison:
+        assert trend not in [claim.text for claim in run.insight.all_claims()]
+
+
 def test_unfixable_claim_is_removed(store, settings) -> None:
     bad = {
         "passed": False,
@@ -80,7 +109,8 @@ def test_required_block_comes_back_with_caveat(store, settings) -> None:
     )
 
 
-def test_fresh_news_gets_classified(store, settings) -> None:
+@pytest.mark.parametrize("store_event", [True, False])
+def test_fresh_news_gets_classified(store, settings, store_event) -> None:
     from refract.facade import news_from_text
 
     event = news_from_text("Юань подорожал", "Курс юаня вырос на 3% за неделю, импортёры платят больше.")
@@ -113,10 +143,11 @@ def test_fresh_news_gets_classified(store, settings) -> None:
         settings,
         {"classify_news": [tags], "plan": [RATE_PLAN], "draft_insight": [draft], "verify": [OK]},
     )
-    run = a.run("demo_building_materials", event)
+    run = a.run("demo_building_materials", event, store_event=store_event)
     assert llm.steps[0] == "classify_news"
     ev = run.state.context.event
     assert ev.macro_factors == ["fx:CNY"] and ev.industry_codes == ["46"] and ev.industry_sections == ["G"]
+    assert (event.event_id in store.events) is store_event
 
 
 def test_planner_failure_falls_back_to_default_plan(store, settings) -> None:

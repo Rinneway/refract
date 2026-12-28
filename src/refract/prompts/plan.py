@@ -11,7 +11,7 @@ from ..schemas.vocab import factors_prompt, topics_prompt
 from ..textutil import untrusted
 from . import rule
 
-VERSION = "plan-v3"
+VERSION = "plan-v4"
 
 SYSTEM = {
     "ru": """Ты планируешь работу аналитика {institution_gen}, который объясняет читателю — руководителю компании, \

@@ -67,6 +67,40 @@ def test_country_codes() -> None:
     assert country_code("United Kingdom") == "GB" and country_code("Türkiye") == "TR"
 
 
+def test_commodity_matching_preserves_the_profile_key_and_readable_reason(store) -> None:
+    from refract.schemas.profile import Exposure
+
+    factor = "commodity:Recycled Metal"
+    exposure = Exposure(
+        factor=factor,
+        direction="negative",
+        strength=0.7,
+        reason="Metal for packaging is purchased from regional suppliers. " * 4,
+    )
+    profile = store.profiles["demo_grain_farm"].model_copy(update={"exposures": [exposure]})
+    event = store.events["ev_wheat_en"].model_copy(
+        update={
+            "industry_codes": [],
+            "industry_sections": [],
+            "countries": [],
+            "macro_factors": ["commodity: recycled  METAL"],
+        }
+    )
+    links = event_links(profile, event, lang="en")
+    assert [link.feature for link in links if link.kind == "exposure"] == [factor]
+    reason = impact_cap(profile, event, links, "en").reason
+    assert reason.endswith("…") and links[0].text.startswith(reason.split(": ", 1)[1][:-1] + " ")
+
+
+def test_same_region_name_abroad_does_not_create_a_local_link(store) -> None:
+    profile = store.profiles["demo_london_studio"].model_copy(update={"region": "London"})
+    event = store.events["ev_dollar_en"].model_copy(update={"regions": ["London"], "countries": ["CA"]})
+    assert not any(link.kind == "region" for link in event_links(profile, event))
+    assert any(
+        link.kind == "region" for link in event_links(profile, event.model_copy(update={"countries": ["GB"]}))
+    )
+
+
 def test_nace_divisions() -> None:
     assert division("46.73") == "46" and division("1.11") == "01" and division("abc") is None
     assert section_of("46.73") == "G" and section_of("01.11") == "A" and section_of("62.01") == "J"
