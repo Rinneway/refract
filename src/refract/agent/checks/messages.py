@@ -5,6 +5,18 @@ from __future__ import annotations
 from ...i18n import norm_lang
 
 FINDINGS = {
+    "headline_change": {
+        "ru": "Заголовок сообщает об изменении без опоры на утверждения в тексте.",
+        "en": "The headline asserts a change without support in the body.",
+    },
+    "change": {
+        "ru": "{cid}: в указанных статьях не найдена база для заявленного изменения.",
+        "en": "{cid}: no support for the claimed change was detected in the cited articles.",
+    },
+    "change_hint": {
+        "ru": "Укажите только наблюдаемый уровень или текущий процесс. Уберите вывод о динамике и зависимые от него советы.",
+        "en": "Give the reported level or current process only. Remove the trend and any advice that relies on it.",
+    },
     "kind_business": {
         "ru": "{cid}: совет для бизнеса («{phrase}») частному лицу — субъект не ведёт бизнеса",
         "en": "{cid}: business advice (“{phrase}”) for a private person — the subject runs no business",

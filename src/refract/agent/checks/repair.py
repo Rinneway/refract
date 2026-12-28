@@ -263,6 +263,7 @@ def name_counterparties(
         )
     if not names:
         return content, []
+    spelling = {code.casefold(): code for code in names}
     ids = "|".join(re.escape(i) for i in sorted(names, key=len, reverse=True))
     pattern = re.compile(
         rf"(?:\b(?P<en>(?:the\s+)?counterpart(?:y|ies))\s+|\b(?P<ru>контрагент\w*)\s+)?\b(?P<id>{ids})\b",
@@ -271,7 +272,10 @@ def name_counterparties(
     found: set[str] = set()
 
     def name(m: re.Match) -> str:
-        code = m.group("id")
+        raw = m.group("id")
+        code = raw if raw in names else spelling.get(raw.casefold())
+        if code is None:
+            return m.group(0)
         found.add(code)
         full, short = names[code]
         if m.group("ru"):
@@ -325,13 +329,15 @@ def fallback_blocks(content: InsightContent, ctx: InsightContext) -> tuple[Insig
     lang, notes, update = ctx.lang, [], {}
     article = ctx.event.articles[0]
     if not content.what_happened:
-        text = ctx.event.key_facts[0].text if ctx.event.key_facts else ctx.event.title
+        article_ids = {a.article_id for a in ctx.event.articles}
+        fact = next((f for f in ctx.event.key_facts if f.article_id in article_ids), None)
+        text = fact.text if fact else article.title
         update["what_happened"] = [
             Claim(
                 claim_id="c_fact",
                 text=text,
                 origin=Origin.FACT,
-                source_ids=[f"src_{article.article_id}"],
+                source_ids=[f"src_{fact.article_id if fact else article.article_id}"],
                 confidence=0.9,
             )
         ]

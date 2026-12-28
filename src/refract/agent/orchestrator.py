@@ -54,6 +54,7 @@ from ..schemas import (
 from ..textutil import invented_numbers, trim_sentence
 from . import checks
 from .actions import enforce_actions
+from .checks.comparisons import loses_qualifier, unsupported_change
 from .context import InsightContext
 from .impact import DEFAULT_IMPACT, ImpactPolicy
 from .policy import DEFAULT_POLICY, Policy
@@ -179,21 +180,28 @@ class Agent:
     # ------------------------------------------------------------------ run
 
     def run(
-        self, profile_id: str, event: NewsEvent | str, role: str = "cfo", language: str | None = None
+        self,
+        profile_id: str,
+        event: NewsEvent | str,
+        role: str = "cfo",
+        language: str | None = None,
+        *,
+        store_event: bool = True,
     ) -> AgentRun:
         """An insight for the subject about the event. Unknown subject or event — KeyError. The UI always gets a
         `finished` event (ok=False and an error on failure), so it never waits forever."""
         self._local.lang = norm_lang(language or self.config.language)
         try:
-            return self._run(profile_id, event, role)
+            return self._run(profile_id, event, role, store_event=store_event)
         except Exception as e:
             self._emit("finished", "finalize", extra={"ok": False, "error": f"{type(e).__name__}: {e}"[:300]})
             raise
 
-    def _run(self, profile_id: str, event: NewsEvent | str, role: str) -> AgentRun:
+    def _run(self, profile_id: str, event: NewsEvent | str, role: str, *, store_event: bool) -> AgentRun:
         lang, cfg, inst = self.lang, self.config, self.settings.institution
         event = self.store.events[event] if isinstance(event, str) else event
-        self.store.add_event(event)
+        if store_event:
+            self.store.add_event(event)
         run_id = uuid.uuid4().hex[:10]
         reader = ReaderRole(role) if role in ReaderRole._value2member_map_ else ReaderRole.OTHER
         trace = Trace(
@@ -235,7 +243,8 @@ class Agent:
             )
             if res.value:
                 event = classify_prompt.apply(event, res.value)
-                self.store.add_event(event)
+                if store_event:
+                    self.store.add_event(event)
         state.context.event = event
         ctx = InsightContext(
             profile=profile,
@@ -658,9 +667,21 @@ class Agent:
         msgs = headline_prompt.build_messages(draft, reasons, self.lang, ctx.inst())
         res = self._llm(trace, StepKind.REVISE, "headline", msgs, headline_prompt.HeadlineOut)
         new = trim_sentence(res.value.headline, 160) if res.value else ""
-        if new and not new.endswith("…") and not invented_numbers([new], ctx.render()):
+        evidence = " ".join(c.text for c in draft.all_claims())
+        facts = " ".join(c.text for c in draft.what_happened + draft.house_view)
+        if (
+            new
+            and not new.endswith("…")
+            and not invented_numbers([new], evidence)
+            and not invented_numbers([new], ctx.render())
+            and not unsupported_change(new, facts)
+            and not loses_qualifier(new, evidence)
+        ):
             return new, t("note.headline_rewritten", self.lang)
-        return checks.short_headline(draft), t("note.headline_fallback", self.lang)
+        fallback = checks.short_headline(draft)
+        if unsupported_change(fallback, facts) and draft.what_happened:
+            fallback = trim_sentence(draft.what_happened[0].text, 160)
+        return fallback, t("note.headline_fallback", self.lang)
 
     def _apply(self, ctx: InsightContext, result) -> None:
         if not result.ok or not result.data:
