@@ -166,6 +166,9 @@ curl.exe -N "http://localhost:15342/jobs/$($job.job_id)/stream"
 | `REFRACT_EMBEDDING_MODEL` | — | включает гибридный поиск BM25 + эмбеддинги |
 | `REFRACT_DATA_DIR` | `examples/demo` | папка с `profiles/`, `events/`, `knowledge/` |
 | `REFRACT_API_TOKEN` | — | требовать `Authorization: Bearer …` в REST API |
+| `REFRACT_API_MAX_CONCURRENT` | `4` | параллельные запросы к модели на одно приложение (в Compose — `1`). При `503 server_busy` учитывайте `Retry-After` |
+| `REFRACT_API_KEEP_JOBS` | `1000` | завершённые задания, доступные для опроса и повторного чтения потока |
+| `REFRACT_API_MAX_EVENTS` | `1000` | лимит новых событий через `POST /events`. Разовый текст в `news` не попадает в ленту |
 
 В `refract.toml` можно также:
 - задать модель для каждого шага;

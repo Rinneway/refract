@@ -60,6 +60,8 @@ flowchart LR
 
 ## Concurrency
 
+An application reserves an analysis slot before starting a worker or entering a model-backed route. Requests above the limit return 503 without queuing. Active jobs stay separate from the bounded completion history. See [capacity settings](deployment.md#api-capacity). The limits apply to REST, leaving direct Python, CLI and MCP callers responsible for their own concurrency.
+
 One `Agent` can serve several threads. Per-run state lives in thread-local storage. The REST API shares one `Refract` instance per app. Feed ranking uses a snapshot of the event list, so an article arriving during a request is considered on the next request.
 
 `POST /insights?wait=true` runs synchronously. The default asynchronous path starts a background thread. Each retained job holds an ordered sequence of SSE frames. Readers use separate cursors and never consume one another's events. The job publishes `ready` after the insight is stored and sends `finished` and `closed` on both success and failure. Job history and insights are process-local. Use a single worker while these stores are in memory.

@@ -166,6 +166,9 @@ Environment variables (or `.env`) override `refract.toml` (see [`refract.example
 | `REFRACT_EMBEDDING_MODEL` | — | enables hybrid BM25 + dense retrieval |
 | `REFRACT_DATA_DIR` | `examples/demo` | folder with `profiles/`, `events/`, `knowledge/` |
 | `REFRACT_API_TOKEN` | — | require `Authorization: Bearer …` on the REST API |
+| `REFRACT_API_MAX_CONCURRENT` | `4` | concurrent model requests per app (Compose uses `1`). On `503 server_busy` respect `Retry-After` |
+| `REFRACT_API_KEEP_JOBS` | `1000` | completed jobs available for polling and stream replay |
+| `REFRACT_API_MAX_EVENTS` | `1000` | extra distinct events accepted by `POST /events`. Inline `news` stays out of the feed |
 
 In `refract.toml` you can also route each step to its own model, set prices for cost accounting, name the institution whose research forms the house view, switch product offers off, and point to your own roles and action rules. See [docs/configuration.md](docs/configuration.md).
 

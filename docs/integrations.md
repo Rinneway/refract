@@ -103,8 +103,18 @@ For handled errors, branch on HTTP status and the `code` in [ApiError](schemas/a
 | 404 | `not_found` | Unknown profile, event, job or insight |
 | 405 | `method_not_allowed` | Unsupported method for the route |
 | 409 | `demo_unavailable` | The requested analysis or chat has no demo recording |
+| 409 | `event_store_full` | No space for another distinct `POST /events` article |
 | 422 | `invalid_request` | Invalid body, parameter or stream cursor |
 | 502 | `analysis_failed` | A synchronous analysis failed, returned no validated insight or the model was unavailable |
+| 503 | `server_busy` | No free analysis slot or the job worker could not start |
+
+### Capacity and retention
+
+In 0.5, `POST /insights` (both modes), chat, briefs and feeds with `tag=true` share a per-app limit. A `503 server_busy` response creates no job. Wait at least the `Retry-After` value in seconds (currently 2) before a bounded retry. Polling, stream replay and `feed?tag=false` do not need a slot.
+
+Send a one-off article in `POST /insights` as `news`. It stays in the analysis context for follow-up questions and does not enter the shared feed. To make an article reusable, first submit it to `POST /events` and use the returned `event_id`. Repeating the same title and text returns the stored event with its original metadata and tags, even at capacity. Data directory events do not consume the additional event budget. A full store requires a capacity or workflow change. Retrying the same new article will still return 409.
+
+Read optional product and trade flags as [unknown when omitted](data-model.md#profile). In particular, avoid filling missing flags with `false` before sending a profile to a downstream system.
 
 ### Tracking a job
 
@@ -129,7 +139,9 @@ es.addEventListener("closed", (e) => {
 });
 ```
 
-With `REFRACT_API_TOKEN` set, application routes require `Authorization: Bearer <token>`. `/health` and the FastAPI documentation routes remain public. For browser streaming with authentication, use a streaming `fetch` request that sends the header, or route `EventSource` through an authenticated proxy. Insights live in memory — the newest 500 runs and 1000 jobs; older ones and everything after a restart answer 404 (save runs with the Python API if you need them later).
+With `REFRACT_API_TOKEN` set, application routes require `Authorization: Bearer <token>`. `/health` and the FastAPI documentation routes remain public. For browser streaming with authentication, use a streaming `fetch` request that sends the header, or route `EventSource` through an authenticated proxy.
+
+The app retains all active jobs and, by default, the last 1000 completed jobs. The newest 500 runs have separate storage, so a retained job may point to an expired insight. Expired items return 404. Restarting clears both stores. Save runs with the Python API for longer retention.
 
 ## MCP
 
