@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.4.0
+## 0.5.0
+
+### Operating the API
+
+- The REST API shares four analysis slots by default, or one in Docker Compose. When a request cannot start, it returns `503 server_busy` and `Retry-After`. Polling, stream replay and untagged feed reads remain available. Running jobs no longer compete with completed jobs for retention.
+- **Client change.** Inline `news` stays out of the shared feed. Use `POST /events` for reusable news. Duplicate submissions preserve existing metadata. The default allowance is 1000 additional events per app. At capacity, new articles return `409 event_store_full`.
+- Set `REFRACT_API_MAX_CONCURRENT`, `REFRACT_API_KEEP_JOBS` and `REFRACT_API_MAX_EVENTS` before startup. A restart clears the in-memory stores. See [deployment](docs/deployment.md#api-capacity) and [client migration](docs/integrations.md#capacity-and-retention).
+
+### Profiles and evidence
+
+- Missing product and trade flags stay unknown in prompts, stored runs and profile responses. Rules that require absence now need explicit `false`. Factoring suggestions require a direct activity match for a large customer.
+- Match commodity and region tags across case and spacing differences. Avoid local links for names shared by regions in different countries.
+- Keep the correct article citation when restoring a missing fact. Preserve errors when the same finding also appears as a warning. Rewritten headlines must use numbers from the retained statements.
+- Update the English and Russian prompts. Check selected claims of changes in counts, volumes and routes against the cited articles. This wording check has limited coverage. Review the original sources before acting on a trend or forecast.
+
+## 0.4.0 — 2026-12-27
 
 ### REST API and client migration
 
