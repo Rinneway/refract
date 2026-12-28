@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from textwrap import shorten
 
 from ..i18n import norm_lang
 from ..schemas import ImpactLevel, NewsEvent, Profile
@@ -51,8 +52,8 @@ _DIRECTION = {
 }
 _TEXT = {
     "exposure": {
-        "ru": "{label}{note}: {reason}; влияет {direction}, сила {strength} ({factor})",
-        "en": "{label}{note}: {reason}; effect {direction}, strength {strength} ({factor})",
+        "ru": "{label}{note}: {reason}. Чувствительность по профилю — {direction}, сила {strength} ({factor})",
+        "en": "{label}{note}: {reason}. Profile sensitivity: {direction}, strength {strength} ({factor})",
     },
     "secondary": {"ru": " (второстепенный фактор события)", "en": " (secondary factor of the event)"},
     "other_regime": {
@@ -255,11 +256,14 @@ def thesis_fits(thesis, e: NewsEvent) -> bool | None:
 
 
 def canonical_factor(factor: str) -> str:
-    """country:<name> → country:<ISO code>; fx codes upper-cased; other factors unchanged."""
+    """Normalise country and FX codes and ignore case in free-text commodity and region names."""
     if factor.startswith("country:"):
         return f"country:{country_code(factor[8:])}"
     if factor.startswith("fx:"):
         return f"fx:{factor[3:].strip().upper()}"
+    if factor.startswith(("commodity:", "region:")):
+        prefix, name = factor.split(":", 1)
+        return f"{prefix}:{' '.join(name.casefold().split())}"
     return factor
 
 
@@ -316,7 +320,7 @@ def event_links(
     for x in sorted(p.exposures, key=lambda x: -x.strength):
         if not _factor_hit(x.factor, factors, divisions):
             continue
-        if foreign and canonical_factor(x.factor) in NATIONAL_FACTORS:
+        if foreign and (canonical_factor(x.factor) in NATIONAL_FACTORS or x.factor.startswith("region:")):
             continue  # another country's rate, taxes or demand
         level, note = _exposure_level(x.strength, policy), ""
         if x.via == "group":
@@ -334,7 +338,7 @@ def event_links(
             note=note,
             direction=_DIRECTION[norm_lang(lang)][x.direction.value],
             strength=_num(x.strength, lang),
-            reason=x.reason,
+            reason=x.reason.rstrip(".; "),
         )
         links.append(Link("exposure", text, level, x.factor))
 
@@ -406,8 +410,11 @@ def event_links(
             Link("country", _t("country", lang, countries=", ".join(trade)), STRONG, "foreign_trade")
         )
 
-    regions = [r.lower() for r in e.regions] + [f[7:].lower() for f in factors if f.startswith("region:")]
-    if p.region and any(p.region.lower() in r or r in p.region.lower() for r in regions if r):
+    regions = [" ".join(r.casefold().split()) for r in e.regions] + [
+        f[7:] for f in factors if f.startswith("region:")
+    ]
+    region = " ".join((p.region or "").casefold().split())
+    if not foreign and region and any(region in r or r in region for r in regions if r):
         links.append(Link("region", _t("region", lang, region=p.region), MODERATE, "region"))
     return links
 
@@ -428,7 +435,8 @@ def impact_cap(
         return ImpactCap(ImpactLevel.LOW, _t("none", lang))
     level = CAP[best]
     top = next(x for x in links if x.level == best)
-    reason = _t("link", lang, level=_LEVEL[norm_lang(lang)][best], text=top.text[:140])
+    summary = shorten(top.text, width=140, placeholder="…") if len(top.text) > 140 else top.text
+    reason = _t("link", lang, level=_LEVEL[norm_lang(lang)][best], text=summary)
     if level == ImpactLevel.HIGH and e.importance < policy.high_importance:
         level, reason = (
             ImpactLevel.MEDIUM,
