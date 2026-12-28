@@ -146,7 +146,9 @@ def profile_features(
                 else f"has {label} with {inst.display(lang)}",
             )
         )
-    absent = [PRODUCT_LABELS[n][lang] for n in PRODUCT_LABELS if n not in held]
+    absent = [
+        PRODUCT_LABELS[n][lang] for n in PRODUCT_LABELS if n in p.products.model_fields_set and n not in held
+    ]
     if absent:
         f.append(
             (
@@ -167,7 +169,7 @@ def profile_features(
                 else f"foreign trade ({TRADE_DIRECTION[lang][ft.direction]}): {countries}",
             )
         )
-    elif p.kind.value in ("company", "sole_proprietor"):
+    elif "active" in ft.model_fields_set and p.kind.value in ("company", "sole_proprietor"):
         f.append(("foreign_trade", "внешнеторговых операций нет" if ru else "no foreign trade"))
     if p.group_members:
         n = len(p.group_members) + 1

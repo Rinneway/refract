@@ -7,7 +7,7 @@ fills in) is converted into it once, so the agent stays the same whatever the so
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -137,3 +137,10 @@ class Profile(Contract):
     )
     data_quality: DataQuality = Field(default_factory=DataQuality)
     summary: str = Field(description="Short description for prompts, 2–6 sentences")
+
+    def snapshot(self) -> dict[str, Any]:
+        """Keep unknown flags absent, including when a nested value was assigned later."""
+        data = self.model_dump(mode="json", exclude={"products", "foreign_trade"})
+        data["products"] = self.products.model_dump(mode="json", exclude_unset=True)
+        data["foreign_trade"] = self.foreign_trade.model_dump(mode="json", exclude_unset=True)
+        return data

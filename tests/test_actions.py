@@ -8,6 +8,7 @@ from refract.schemas import (
     ImpactLevel,
     InsightContent,
     Origin,
+    Profile,
     SubjectClaim,
 )
 
@@ -53,6 +54,40 @@ def test_rule_texts_are_localised(store) -> None:
     ru = candidate_actions(store.profiles["demo_building_materials"], rate, lang="ru")[0].render("ru")
     en = candidate_actions(store.profiles["demo_building_materials"], rate, lang="en")[0].render("en")
     assert "продукт" in ru and "product" in en
+
+
+def test_missing_flags_are_unknown_even_after_saving_the_run(store) -> None:
+    from refract.agent.context import profile_features
+    from refract.demo import run_demo
+    from refract.schemas.agent import AgentState
+
+    p = Profile(profile_id="sample", summary="Synthetic workshop")
+    event = store.events["ev_wheat_en"].model_copy(update={"macro_factors": ["commodity: WHEAT "]})
+    for lang in ("ru", "en"):
+        features = dict(profile_features(p, lang))
+        assert "foreign_trade" not in features and "products.absent" not in features
+    assert "working_capital" not in ids(candidate_actions(p, event))
+    p.products.deposits = False
+    state = run_demo().state
+    state.context.profile = p
+    restored = AgentState.model_validate(state.snapshot()).context.profile
+    assert restored is not None
+    assert restored.products.model_fields_set == {"deposits"}
+    assert not restored.foreign_trade.model_fields_set
+    assert "working_capital" not in ids(candidate_actions(restored, event))
+    restored.products.loans = False
+    assert "working_capital" in ids(candidate_actions(restored, event))
+    restored.products.loans = True
+    assert "working_capital" not in ids(candidate_actions(restored, event))
+
+
+def test_factoring_requires_a_direct_activity_match_and_known_absence(store) -> None:
+    farm = store.profiles["demo_grain_farm"].model_copy(deep=True)
+    farm.products.factoring = False
+    wheat = store.events["ev_wheat_en"]
+    assert "factoring" in ids(candidate_actions(farm, wheat))
+    broad = wheat.model_copy(update={"industry_codes": ["46"]})
+    assert "factoring" not in ids(candidate_actions(farm, broad))
 
 
 def test_product_must_come_from_a_fired_rule(store) -> None:

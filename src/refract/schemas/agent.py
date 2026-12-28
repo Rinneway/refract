@@ -84,3 +84,10 @@ class AgentState(Contract):
     iteration: int = Field(default=0, ge=0)
     max_iterations: int = Field(default=1, ge=0)
     trace: Trace
+
+    def snapshot(self) -> dict[str, Any]:
+        """Preserve omitted product and trade flags across a saved run and follow-up chat."""
+        data = self.model_dump(mode="json", exclude={"context": {"profile"}})
+        if self.context.profile is not None:
+            data["context"]["profile"] = self.context.profile.snapshot()
+        return data

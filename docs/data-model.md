@@ -16,6 +16,8 @@ my_data/
 
 ## Profile
 
+For `products` and `foreign_trade.active`, supply `true` for confirmed presence, `false` for confirmed absence and omit an unknown flag. In 0.5 a rule requiring absence only fires on explicit `false`. Profile API responses and saved runs preserve this distinction. In Python, use `profile.snapshot()` for a JSON-ready copy. A plain `model_dump()` fills in defaults and older exports with explicit defaults cannot reveal which values were originally unknown.
+
 | Field | Notes |
 | --- | --- |
 | `profile_id`, `kind` | `company`, `sole_proprietor`, `self_employed`, `individual` |

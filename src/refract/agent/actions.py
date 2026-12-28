@@ -23,8 +23,8 @@ from ..schemas import (
     NewsEvent,
     Profile,
 )
-from ..schemas.vocab import country_code, division
-from .impact import event_countries, event_divisions
+from ..schemas.vocab import country_code
+from .impact import STRONG, activity_match, canonical_factor, event_countries, event_divisions, event_groups
 from .policy import DEFAULT_POLICY, ActionRule, Policy
 
 MAX_ACTIONS = 3
@@ -75,9 +75,9 @@ class Candidate:
 
 
 def _factor_match(pattern: str, e: NewsEvent) -> bool:
-    factors = set(e.macro_factors)
+    factors = {canonical_factor(f) for f in e.macro_factors}
     if not pattern.endswith(":*"):
-        return pattern in factors
+        return canonical_factor(pattern) in factors
     prefix = pattern[:-1]
     if any(f.startswith(prefix) for f in factors):
         return True
@@ -90,26 +90,30 @@ def _factor_match(pattern: str, e: NewsEvent) -> bool:
     return False
 
 
-def _feature(feature: str, p: Profile, e: NewsEvent) -> bool:
+def _feature(feature: str, p: Profile, e: NewsEvent) -> bool | None:
+    """Unknown values cannot establish either presence or absence."""
     if feature.startswith("products."):
-        return bool(getattr(p.products, feature.split(".", 1)[1], False))
+        name = feature.split(".", 1)[1]
+        return getattr(p.products, name) if name in p.products.model_fields_set else None
     if feature == "foreign_trade.active":
-        return p.foreign_trade.active
+        return p.foreign_trade.active if "active" in p.foreign_trade.model_fields_set else None
     if feature == "foreign_trade.countries":
+        if "countries" not in p.foreign_trade.model_fields_set:
+            return None
         return bool({country_code(c) for c in p.foreign_trade.countries} & event_countries(e))
     if feature == "tax_regime":
-        return bool(p.tax_regime)
-    return False
+        return bool(p.tax_regime) if p.tax_regime is not None else None
+    return None
 
 
 def _big_customer_touched(p: Profile, e: NewsEvent, min_share: float) -> bool:
     """A large customer whose activity the event names directly. A section match is a weak link — no product."""
-    divisions = event_divisions(e)
+    divisions, groups = event_divisions(e), event_groups(e)
     return any(
         cp.role == "customer"
         and cp.share_of_flow >= min_share
         and cp.industry
-        and division(cp.industry.code) in divisions
+        and activity_match(cp.industry.code, divisions, groups) == STRONG
         for cp in p.counterparties
     )
 
@@ -130,7 +134,7 @@ def candidate_actions(
             continue
         if not all(_feature(f, p, e) for f in w.get("has", [])):
             continue
-        if any(_feature(f, p, e) for f in w.get("has_not", [])):
+        if any(_feature(f, p, e) is not False for f in w.get("has_not", [])):
             continue
         if w.get("via") == "counterparty" and not _big_customer_touched(p, e, float(w.get("min_share", 0.3))):
             continue
