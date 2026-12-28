@@ -8,6 +8,8 @@ logs
 runs
 experiments
 .env
+build
+refract.toml
 **/__pycache__
 **/*.pyc
 docs
