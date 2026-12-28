@@ -6,7 +6,7 @@ from ..i18n import norm_lang
 from ..schemas import InsightContent, VerificationIssue
 from . import insight
 
-VERSION = "revise-v2"
+VERSION = "revise-v3"
 
 TASK = {
     "ru": """Ниже — твой черновик и замечания проверки. Исправь черновик:

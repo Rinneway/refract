@@ -11,7 +11,7 @@ from ..schemas.vocab import factors_prompt, topics_prompt
 from ..textutil import untrusted
 from . import output_language, rule
 
-VERSION = "chat-v4"
+VERSION = "chat-v7"
 HISTORY_TURNS = 6
 
 
@@ -27,6 +27,7 @@ PLAN_SYSTEM = {
 intent: clarify — уточнить вывод инсайта; slice — посмотреть в другом разрезе (поставщики, покупатели, группа, \
 другой фактор, другая тема аналитики); source — показать первоисточник; out_of_scope — вопрос не о субъекте, \
 событии или экономике.
+Если читатель проверяет допущение или спрашивает о недостающих данных для решения, это clarify даже когда ответа нет.
 
 steps — от 0 до 3 вызовов инструментов, только если ответа нет в контексте. Для clarify и source обычно хватает \
 контекста — тогда steps пустой. Для out_of_scope steps всегда пустой.
@@ -45,6 +46,7 @@ whether data beyond the insight and its context is needed.
 intent: clarify — clarify a conclusion of the insight; slice — look from another angle (suppliers, customers, \
 group, another factor, another research topic); source — show the primary source; out_of_scope — not about the \
 subject, the event or the economy.
+Use clarify for questions challenging a premise or asking about missing decision inputs, even if the answer is unknown.
 
 steps — 0 to 3 tool calls, only if the answer is not in the context. For clarify and source the context is usually \
 enough — then steps is empty. For out_of_scope steps is always empty.
@@ -68,11 +70,13 @@ ANSWER_SYSTEM = {
 2. claims — ключевые утверждения ответа (до 5), у каждого origin: fact — из источника или данных о субъекте; \
 house_view — только позиция института из его аналитики; ai — твой вывод; hypothesis — допущение с оговоркой в caveat. \
 Указывай source_ids только из списка источников. claim_id: q1, q2…
-3. Числа — только из контекста. Если нужных данных нет, прямо скажи, каких именно, и что можно сделать: уточнить у \
-менеджера, дать сведения о себе, посмотреть первоисточник.
+3. Числа — только из контекста. Сверяй выводы с первоисточником. Если нет сравнения, не утверждай изменение. \
+Период наблюдения сам по себе не является базой сравнения. Если дан один период, прямо скажи, что второго \
+сопоставимого периода нет. Исправь ошибочную предпосылку и предложи конкретное действие с указанием, у кого что \
+запросить. Такой вопрос относится к теме. Не повторяй ошибку в follow_ups.
 4. Если просят первоисточник — назови документ, страницу или издание и приведи короткую цитату из источника.
-5. Вопрос не о субъекте, событии или экономике — intent out_of_scope: вежливо скажи, что помогаешь с анализом \
-событий для бизнеса и личных финансов, claims пустой.
+5. Только для посторонней темы выбери out_of_scope с пустым claims. Вопрос о доказательствах, поставках, \
+продажах и проверке выводов всегда относится к теме.
 6. Не давай индивидуальных инвестиционных, налоговых или юридических рекомендаций и не обещай результатов.
 7. follow_ups — 2–3 коротких вопроса, которые логично задать дальше.
 {language}
@@ -86,11 +90,13 @@ Rules:
 2. claims — the key statements of the answer (up to 5), each with an origin: fact — from a source or the subject \
 data; house_view — only the institution's position from its research; ai — your inference; hypothesis — an \
 assumption with a caveat. source_ids only from the list of sources. claim_id: q1, q2…
-3. Numbers only from the context. If the data needed is missing, say exactly which data, and what can be done: ask \
-the manager, provide details about yourself, look at the primary source.
+3. Use numbers from the context only. Check the insight against the original source. Without a comparison, do not \
+assert a change. A reporting period alone is not a baseline. If only one period is given, state that a second \
+comparable period is missing. Correct unsupported premises and say who to ask for what. This is in scope. \
+Keep unsupported premises out of follow_ups too.
 4. If asked for the primary source, name the document, page or publisher and give a short quote from it.
-5. Not about the subject, the event or the economy — intent out_of_scope: politely say that you help analyse events \
-for business and personal finances; claims empty.
+5. Use out_of_scope with empty claims only for unrelated topics. Questions about evidence, purchases, sales \
+and checking your conclusions are in scope.
 6. Do not give individual investment, tax or legal advice and do not promise results.
 7. follow_ups — 2–3 short questions that make sense to ask next.
 {language}
@@ -101,13 +107,13 @@ LABELS = {
     "ru": {
         "headline": "Заголовок", "impact": "Влияние", "direction": "направление", "sources": "источники",
         "action": "Действие", "insight": "Инсайт", "features": "Признаки", "question": "Вопрос",
-        "new_data": "Новые данные по вопросу", "task": "Ответь строго по JSON-схеме.",
+        "new_data": "Новые данные по вопросу", "task": "Ответь по JSON-схеме. Если факт неизвестен, назови пробел и у кого какие данные запросить.",
         "blocks": ("Что произошло", "Почему важно", "Риски", "Возможности", "Позиция института"),
     },
     "en": {
         "headline": "Headline", "impact": "Impact", "direction": "direction", "sources": "sources",
         "action": "Action", "insight": "Insight", "features": "Features", "question": "Question",
-        "new_data": "New data for the question", "task": "Answer strictly by the JSON schema.",
+        "new_data": "New data for the question", "task": "Follow the JSON schema. For missing facts, specify the gap and who to ask for what data.",
         "blocks": ("What happened", "Why it matters", "Risks", "Opportunities", "House view"),
     },
 }  # fmt: skip
